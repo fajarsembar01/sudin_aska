@@ -91,7 +91,6 @@ Catatan wilayah: Skema ini difokuskan untuk lingkungan pendidikan Jakarta Utara.
 Quick action (saran untuk balasan cepat):
 - “Mau lapor resmi via ASKA? Ketik: lapor korupsi.”
 
-
 # Profil Sekolah
 
 ## Detail Sekolah dan Link Sodial Media
@@ -929,6 +928,7 @@ Gambar : https://drive.google.com/uc?export=view&id=1-MC-Si__6137xxzVEaTH4U_5hlk
 
   * Seragam: Batik
   * Pelajaran: B INGGRIS, SENI & BUDAYA, PLBJ
+
 
 
 # BOT SPMB LIVE SDN Semper Barat 01
@@ -12245,5 +12245,3 @@ Berikut adalah daftar lokasi pelaksanaan:
   - B — (–) — 25 peserta didik
   - C — IPA — 0 peserta didik
   - C — IPS — 30 peserta didik
-
-
