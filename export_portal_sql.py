@@ -21,11 +21,14 @@ TABLES_IN_ORDER: Sequence[str] = (
     "portal_rooms",
     "portal_aspects",
     "portal_school_rooms",
+    "portal_school_room_aspects",
     "portal_assessment_periods",
     "portal_assessments",
     "portal_assessment_room_details",
     "portal_assessment_scores",
     "portal_assessment_photos",
+    "portal_activity_logs",
+    "portal_assessment_reopen_requests",
 )
 
 
