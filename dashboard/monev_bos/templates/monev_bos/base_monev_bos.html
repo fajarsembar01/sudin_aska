@@ -218,6 +218,8 @@
     {% endblock %}
 </div>
 
+{% include "monev_bos/sekolah/_required_activity_counts.html" %}
+
 <div id="flash-messages-data" class="d-none">
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}

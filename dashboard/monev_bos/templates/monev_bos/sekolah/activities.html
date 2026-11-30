@@ -217,6 +217,8 @@
     </div>
     {% endif %}
 
+    {% include "monev_bos/_activity_completion.html" %}
+
     <!-- Ringkasan Anggaran (3 Modern Metric Cards) -->
     {% set percent_spent = (total_realized / total_receipt * 100) if total_receipt > 0 else 0 %}
     <div class="row mb-3 g-2 g-sm-3">
@@ -479,6 +481,12 @@
                                         <i class="bi bi-eye"></i>
                                     </button>
 
+                                    {% if report.status in ['draft', 'needs_revision'] %}
+                                    <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2" data-bs-toggle="modal" data-bs-target="#addActivityModal" data-duplicate-activity-id="{{ act.id }}" title="Duplikat Kegiatan" aria-label="Duplikat Kegiatan">
+                                        <i class="bi bi-copy"></i>
+                                    </button>
+                                    {% endif %}
+
                                     {% if report.status not in ['completed', 'completed_with_notes'] %}
                                         {% if act.status == 'valid' %}
                                             {% if act.pending_edit_request %}
@@ -644,6 +652,11 @@
                             <button type="button" class="btn btn-xs btn-outline-info py-1 px-2.5 text-xs" data-bs-toggle="modal" data-bs-target="#viewActivityModal{{ act.id }}">
                                 <i class="bi bi-eye me-1"></i> Detail
                             </button>
+                            {% if report.status in ['draft', 'needs_revision'] %}
+                            <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2.5 text-xs" data-bs-toggle="modal" data-bs-target="#addActivityModal" data-duplicate-activity-id="{{ act.id }}" title="Duplikat Kegiatan">
+                                <i class="bi bi-copy me-1"></i> Duplikat
+                            </button>
+                            {% endif %}
 
                             {% if report.status not in ['completed', 'completed_with_notes'] %}
                                 {% if act.status == 'valid' %}
@@ -998,12 +1011,12 @@
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label class="form-label fw-bold mb-0">Vendor / Narasumber</label>
+                            <label class="form-label fw-bold mb-0">Vendor / Narasumber <span class="text-danger">*</span></label>
                             <a href="{{ url_for('monev_bos.sekolah_vendors') }}" target="_blank" class="text-decoration-none small text-primary fw-semibold">
                                 <i class="bi bi-plus-circle me-1"></i>Daftarkan Baru
                             </a>
                         </div>
-                        <select class="form-select vendor-ts-select multi-vendor-select" name="vendor_id" id="vendorSelectEdit_{{ act.id }}" multiple data-placeholder="Cari dan pilih satu atau beberapa vendor / narasumber...">
+                        <select class="form-select vendor-ts-select multi-vendor-select" name="vendor_id" required id="vendorSelectEdit_{{ act.id }}" multiple data-placeholder="Cari dan pilih satu atau beberapa vendor / narasumber...">
                             {% set own_vendor_options = verified_vendors|selectattr('is_own_school', 'equalto', true)|list %}
                             {% set other_vendor_options = verified_vendors|rejectattr('is_own_school', 'equalto', true)|list %}
                             {% if own_vendor_options %}
@@ -1027,7 +1040,8 @@
                         </select>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <input type="text" class="form-control" name="item_name" value="{{ act.item_name or '' }}" placeholder="Contoh: Pembelian Tinta Printer HP / Bahan Kebersihan">
+                        <label for="editItemName{{ act.id }}" class="form-label fw-bold">Detail Kegiatan</label>
+                        <input type="text" class="form-control" id="editItemName{{ act.id }}" name="item_name" value="{{ act.item_name or '' }}" placeholder="Contoh: Pembelian Tinta Printer HP / Bahan Kebersihan">
                     </div>
                 </div>
                 
@@ -1182,16 +1196,18 @@
 {% endfor %}
 
 <!-- Modal Tambah Kegiatan -->
-<div class="modal fade" id="addActivityModal" tabindex="-1" aria-label="Form tambah kegiatan">
+<div class="modal fade" id="addActivityModal" tabindex="-1" aria-labelledby="addActivityModalTitle">
     <div class="modal-dialog modal-lg">
         <form action="{{ url_for('monev_bos.sekolah_activities', period_id=active_period.id, fund_source=fund_source) }}" method="POST" enctype="multipart/form-data" class="modal-content activity-photo-form" id="addActivityForm" data-valid-photo-count="0" data-linked-story-ids="">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="add_activity">
             <input type="hidden" name="fund_source" value="{{ fund_source }}">
-            <div class="modal-header justify-content-end">
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="addActivityModalTitle">Tambah Kegiatan {{ fund_source }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body">
+                <p class="alert alert-info small d-none" id="activityDuplicateNotice">Data kegiatan asal sudah terisi. Sesuaikan data untuk kegiatan baru sebelum menyimpan. Dokumen dan foto perlu dilampirkan kembali.</p>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Jenis Belanja <span class="text-danger">*</span></label>
                     <select class="form-select" name="expense_type_id" required>
@@ -1240,12 +1256,12 @@
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label class="form-label fw-bold mb-0">Vendor / Narasumber</label>
+                            <label class="form-label fw-bold mb-0">Vendor / Narasumber <span class="text-danger">*</span></label>
                             <a href="{{ url_for('monev_bos.sekolah_vendors') }}" target="_blank" class="text-decoration-none small text-primary fw-semibold">
                                 <i class="bi bi-plus-circle me-1"></i>Daftarkan Baru
                             </a>
                         </div>
-                        <select class="form-select vendor-ts-select multi-vendor-select" name="vendor_id" id="vendorSelectAdd" multiple data-placeholder="Cari dan pilih satu atau beberapa vendor / narasumber...">
+                        <select class="form-select vendor-ts-select multi-vendor-select" name="vendor_id" required id="vendorSelectAdd" multiple data-placeholder="Cari dan pilih satu atau beberapa vendor / narasumber...">
                             {% set own_vendor_options_add = verified_vendors|selectattr('is_own_school', 'equalto', true)|list %}
                             {% set other_vendor_options_add = verified_vendors|rejectattr('is_own_school', 'equalto', true)|list %}
                             {% if own_vendor_options_add %}
@@ -1265,7 +1281,8 @@
                         </select>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <input type="text" class="form-control" name="item_name" placeholder="Contoh: Pembelian Tinta Printer HP / Bahan Kebersihan">
+                        <label for="addItemName" class="form-label fw-bold">Detail Kegiatan</label>
+                        <input type="text" class="form-control" id="addItemName" name="item_name" placeholder="Contoh: Pembelian Tinta Printer HP / Bahan Kebersihan">
                     </div>
                 </div>
 
@@ -1464,8 +1481,8 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Vendor / Narasumber <span class="text-muted fw-normal">(Opsional)</span></label>
-                            <select class="form-select vendor-ts-select" name="claim_vendor_id">
+                            <label class="form-label fw-bold">Vendor / Narasumber <span class="text-danger">*</span></label>
+                            <select class="form-select vendor-ts-select" name="claim_vendor_id" required>
                                 <option value="">-- Pilih Vendor / Narsum --</option>
                                 {% set claim_own_vendors = verified_vendors|selectattr('is_own_school', 'equalto', true)|list %}
                                 {% set claim_has_vendor = verified_vendors|rejectattr('is_own_school', 'equalto', true)|selectattr('vendor_type', 'ne', 'narsum')|list|length > 0 %}
@@ -1488,7 +1505,7 @@
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Detail Kegiatan <span class="text-muted fw-normal">(Opsional)</span></label>
+                            <label class="form-label fw-bold">Detail Kegiatan</label>
                             <input type="text" class="form-control" name="claim_item_name" value="{{ tx.selected_item_name or '' }}" placeholder="Contoh: Pembelian tinta printer">
                         </div>
                     </div>
@@ -1563,6 +1580,17 @@
         </div>
     </div>
 </div>
+
+
+<script type="application/json" id="activityDuplicateSources">[
+{% for act in activities %}
+{{ {'id': act.id, 'activity_name': act.activity_name, 'expense_type_id': act.expense_type_id,
+    'expense_type_name': act.get('expense_type_name') or '', 'bku_number': act.form_bku_number,
+    'account_code': act.account_code_values, 'realized_amount': act.realized_amount,
+    'vendor_id': act.get('vendor_ids') or [], 'vendor_name': act.get('vendor_name') or '',
+    'item_name': act.get('item_name') or ''}|tojson }}{% if not loop.last %},{% endif %}
+{% endfor %}
+]</script>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css">
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
@@ -2814,26 +2842,27 @@ document.addEventListener('DOMContentLoaded', function () {
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="update_receipts">
             <div class="modal-header">
-                <h5 class="modal-title fw-bold" id="editReceiptModalLabel"><i class="bi bi-pencil-square text-success me-2"></i>Edit Total Penerimaan {{ fund_source_label }}</h5>
+                <h5 class="modal-title fw-bold" id="editReceiptModalLabel"><i class="bi bi-pencil-square text-success me-2"></i>Edit Total Dana dan Kegiatan</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
+                <p class="text-muted small">Semua kolom wajib diisi. Isi 0 jika tidak ada.</p>
+                {% for prefix, label in [('bosp', 'BOSP'), ('bop', 'BOP')] %}
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Nominal Penerimaan Dana {{ fund_source }} (TW {{ active_period.tw }}) <span class="text-danger">*</span></label>
+                    <label for="edit{{ prefix }}Amount" class="form-label fw-bold">Total Penerimaan Dana {{ label }} <span class="text-danger">*</span></label>
                     <div class="input-group">
-                        <span class="input-group-text fw-bold">Rp</span>
-                        {% if fund_source == 'BOS' %}
-                        <input type="text" inputmode="numeric" class="form-control rupiah-input fw-bold" name="bosp_amount" required value="{{ '{:,.0f}'.format(report.bosp_receipt_amount or 0).replace(',', '.') }}">
-                        <input type="hidden" name="bop_amount" value="{{ '{:,.0f}'.format(report.bop_receipt_amount or 0).replace(',', '.') }}">
-                        {% else %}
-                        <input type="text" inputmode="numeric" class="form-control rupiah-input fw-bold" name="bop_amount" required value="{{ '{:,.0f}'.format(report.bop_receipt_amount or 0).replace(',', '.') }}">
-                        <input type="hidden" name="bosp_amount" value="{{ '{:,.0f}'.format(report.bosp_receipt_amount or 0).replace(',', '.') }}">
-                        {% endif %}
-                    </div>
-                    <div class="form-text text-xs text-muted mt-1">
-                        Masukkan total nominal penerimaan dana {{ fund_source }} yang diterima sekolah pada Triwulan {{ active_period.tw }}.
+                        <span class="input-group-text">Rp</span>
+                        <input type="text" inputmode="numeric" class="form-control rupiah-input fw-bold" id="edit{{ prefix }}Amount"
+                            name="{{ prefix }}_amount" required value="{{ '{:,.0f}'.format(report.get(prefix ~ '_receipt_amount') or 0).replace(',', '.') }}">
                     </div>
                 </div>
+                <div class="mb-3">
+                    <label for="edit{{ prefix }}Count" class="form-label fw-bold">Total Kegiatan {{ label }} <span class="text-danger">*</span></label>
+                    <input type="number" inputmode="numeric" min="0" max="2147483647" step="1" class="form-control fw-bold"
+                        id="edit{{ prefix }}Count" name="{{ prefix }}_activity_count" required
+                        value="{{ report.get(prefix ~ '_activity_count') if report.get(prefix ~ '_activity_count') is not none else '' }}">
+                </div>
+                {% endfor %}
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
@@ -3351,4 +3380,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/monev-duplicate-activity.js') }}"></script>
 {% endblock %}

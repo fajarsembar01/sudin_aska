@@ -38,7 +38,10 @@ dashboard/tests/*
 !dashboard/tests/test_toa_sso.py
 !dashboard/tests/test_panbers_team.js
 !dashboard/tests/test_monev_shared_notes.py
+!dashboard/tests/test_monev_report_totals.py
+!dashboard/tests/test_monev_required_vendor.py
 !dashboard/tests/test_monev_report_notes.js
+!dashboard/tests/test_monev_duplicate_activity.js
 # Log & PID files
 *.log
 *.pid

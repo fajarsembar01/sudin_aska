@@ -968,19 +968,54 @@ def get_school_report(school_id: int, period_id: int) -> Optional[Dict[str, Any]
         row = cur.fetchone()
         return dict(row) if row else None
 
-def save_school_report_receipts(school_id: int, period_id: int, bosp_amount: float, bop_amount: float) -> int:
+def list_school_reports_missing_activity_counts(school_id: int) -> List[Dict[str, Any]]:
+    # Include all years, inactive periods and completed reports needing backfill.
+    with get_cursor() as cur:
+        cur.execute(
+            """SELECT r.id, r.bosp_activity_count, r.bop_activity_count, p.year, p.tw
+               FROM monev_bos_reports r
+               JOIN monev_bos_periods p ON p.id = r.period_id
+               WHERE r.school_id = %s
+                 AND (r.bosp_activity_count IS NULL OR r.bop_activity_count IS NULL)
+               ORDER BY p.year, p.tw, r.id""",
+            (school_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
+def fill_missing_school_activity_counts(report_id: int, school_id: int,
+                                       bosp_count: int, bop_count: int) -> None:
+    # Only fill undeclared counts, including on locked reports. Never overwrite
+    # an existing declaration or change receipts, status, or activity records.
+    with get_cursor(commit=True) as cur:
+        cur.execute(
+            """UPDATE monev_bos_reports
+               SET bosp_activity_count = COALESCE(bosp_activity_count, %s),
+                   bop_activity_count = COALESCE(bop_activity_count, %s),
+                   updated_at = NOW()
+               WHERE id = %s AND school_id = %s
+                 AND (bosp_activity_count IS NULL OR bop_activity_count IS NULL)""",
+            (bosp_count, bop_count, report_id, school_id),
+        )
+
+
+def save_school_report_receipts(school_id: int, period_id: int, bosp_amount: float, bop_amount: float,
+                                bosp_activity_count: int, bop_activity_count: int) -> int:
     with get_cursor(commit=True) as cur:
         cur.execute(
             """
-            INSERT INTO monev_bos_reports (school_id, period_id, bosp_receipt_amount, bop_receipt_amount)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO monev_bos_reports (school_id, period_id, bosp_receipt_amount, bop_receipt_amount,
+                                           bosp_activity_count, bop_activity_count)
+            VALUES (%s, %s, %s, %s, %s, %s)
             ON CONFLICT (school_id, period_id) DO UPDATE 
             SET bosp_receipt_amount = EXCLUDED.bosp_receipt_amount,
                 bop_receipt_amount = EXCLUDED.bop_receipt_amount,
+                bosp_activity_count = EXCLUDED.bosp_activity_count,
+                bop_activity_count = EXCLUDED.bop_activity_count,
                 updated_at = NOW()
             RETURNING id
             """,
-            (school_id, period_id, bosp_amount, bop_amount)
+            (school_id, period_id, bosp_amount, bop_amount, bosp_activity_count, bop_activity_count)
         )
         return cur.fetchone()[0]
 
