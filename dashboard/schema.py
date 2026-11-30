@@ -1710,10 +1710,25 @@ CREATE INDEX IF NOT EXISTS idx_admin_backup_claims_date
 """
 
 
+_TOA_SSO_CODES_SQL = """
+CREATE TABLE IF NOT EXISTS dashboard_toa_sso_codes (
+    code_hash CHAR(64) PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES dashboard_users(id) ON DELETE CASCADE,
+    school_id INTEGER NOT NULL,
+    code_challenge VARCHAR(43) NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_toa_sso_codes_expiry ON dashboard_toa_sso_codes (expires_at);
+"""
+
+
 def ensure_dashboard_schema() -> None:
     """Create core dashboard tables when they do not yet exist."""
     statements: Iterable[str] = (
         _DASHBOARD_USERS_SQL,
+        _TOA_SSO_CODES_SQL,
         _SYSTEM_SETTINGS_SQL,
         _PUBLIC_API_KEYS_SQL,
         _PUBLIC_API_KEYS_INDEX_SQL,

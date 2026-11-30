@@ -2131,7 +2131,7 @@ def schools() -> Response:
 @portal_bp.route("/sekolah")
 @role_required("sekolah")
 def sekolah_home() -> Response:
-    """Landing page for sekolah role (choose Buku Tamu or PANBERSS)."""
+    """Landing page for school services."""
     user = current_user()
     school = _fetch_user_school(user.get("id"))
     if not school:
@@ -2190,6 +2190,15 @@ def sekolah_home() -> Response:
             "col_class": "col-lg-4 col-md-6 col-12",
         },
     ]
+    from dashboard.toa_sso import sso_ready
+    if sso_ready():
+        cards.append({
+            "title": "Try Out / TOA",
+            "description": "Kelola Try Out Adaptif menggunakan akun sekolah Anda.",
+            "icon": "bi-megaphone",
+            "href": url_for("toa_sso.launch"),
+            "col_class": "col-lg-4 col-md-6 col-12",
+        })
     return render_template(
         "role_selection.html",
         page_title="ASKA Portal - Pilih Layanan Sekola",
