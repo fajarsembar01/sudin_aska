@@ -1,0 +1,26 @@
+<div class="card border shadow-sm mb-3">
+    <div class="card-body py-3">
+        <h2 class="h6 fw-bold mb-2">Kelengkapan Input Kegiatan</h2>
+        <div class="row g-3">
+            {% for item in activity_completion %}
+            <div class="col-12 col-md-6">
+                <strong>{{ item.fund }}:</strong>
+                {% if item.expected is none %}
+                {{ item.entered }} kegiatan diinput
+                <span class="badge bg-secondary">Total kegiatan belum diisi</span>
+                {% else %}
+                {{ item.entered }} dari {{ item.expected }} kegiatan diinput
+                {% if item.difference < 0 %}
+                <span class="badge bg-warning text-dark">Kurang {{ -item.difference }} kegiatan</span>
+                {% elif item.difference > 0 %}
+                <span class="badge bg-danger">Melebihi total {{ item.difference }} kegiatan</span>
+                {% else %}
+                <span class="badge bg-success">Jumlah sesuai</span>
+                {% endif %}
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <p class="small text-body-secondary mb-0 mt-2">Total kegiatan berdasarkan isian sekolah. Kesesuaian jumlah belum menunjukkan kelengkapan dokumen atau hasil verifikasi.</p>
+    </div>
+</div>

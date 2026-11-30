@@ -1,0 +1,69 @@
+{% if reports_missing_activity_counts %}
+{% set pending_report = reports_missing_activity_counts[0] %}
+<div class="modal fade" id="requiredActivityCountsModal" tabindex="-1" aria-labelledby="requiredActivityCountsTitle" aria-describedby="requiredActivityCountsDescription" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="requiredActivityCountsForm" method="POST" action="{{ url_for('monev_bos.sekolah_complete_activity_counts', report_id=pending_report.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5 fw-bold" id="requiredActivityCountsTitle">Wajib Lengkapi Total Kegiatan</h2>
+            </div>
+            <div class="modal-body">
+                <p id="requiredActivityCountsDescription">Laporan <strong>TW {{ pending_report.tw }} Tahun {{ pending_report.year }}</strong> belum memiliki total kegiatan yang lengkap. Isi data berikut agar dapat melanjutkan.</p>
+                {% if reports_missing_activity_counts|length > 1 %}
+                <p class="small text-body-secondary">Ada {{ reports_missing_activity_counts|length }} laporan yang perlu dilengkapi. Laporan berikutnya akan muncul setelah data ini disimpan.</p>
+                {% endif %}
+                <div id="requiredActivityCountsError" class="alert alert-danger" role="alert" hidden></div>
+                {% for prefix, label in [('bosp', 'BOSP'), ('bop', 'BOP')] %}
+                {% set saved_count = pending_report.get(prefix ~ '_activity_count') %}
+                <div class="mb-3">
+                    <label for="required{{ prefix }}Count" class="form-label fw-bold">Total Kegiatan {{ label }} <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" inputmode="numeric" id="required{{ prefix }}Count"
+                        name="{{ prefix }}_activity_count" min="0" max="2147483647" step="1" required
+                        value="{{ saved_count if saved_count is not none else '' }}" {% if saved_count is not none %}readonly{% endif %}>
+                </div>
+                {% endfor %}
+                <p class="small text-body-secondary mb-0">Isi jumlah kegiatan yang seharusnya dilaporkan, bukan hanya yang sudah diinput. Isi 0 jika tidak ada kegiatan.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-primary" id="requiredActivityCountsSave">Simpan & Lanjutkan</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalElement = document.getElementById('requiredActivityCountsModal');
+    const form = document.getElementById('requiredActivityCountsForm');
+    const saveButton = document.getElementById('requiredActivityCountsSave');
+    const errorBox = document.getElementById('requiredActivityCountsError');
+    const modal = new bootstrap.Modal(modalElement, {backdrop: 'static', keyboard: false});
+    // Stay open until the server has saved the required declaration.
+    modalElement.addEventListener('hide.bs.modal', function (event) { event.preventDefault(); });
+    modalElement.addEventListener('shown.bs.modal', function () {
+        form.querySelector('input[type="number"]:not([readonly])')?.focus();
+    });
+    modal.show();
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        saveButton.disabled = true;
+        errorBox.hidden = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', body: new FormData(form),
+                headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}
+            });
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.message || 'Data gagal disimpan. Muat ulang halaman dan coba lagi.');
+            }
+            window.location.replace(window.location.pathname + window.location.search);
+        } catch (error) {
+            errorBox.textContent = error.message || 'Data gagal disimpan. Silakan coba lagi.';
+            errorBox.hidden = false;
+            saveButton.disabled = false;
+        }
+    });
+});
+</script>
+{% endif %}

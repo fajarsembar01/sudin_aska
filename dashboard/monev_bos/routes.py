@@ -5,6 +5,7 @@ from . import monev_bos_bp, queries
 from .bop_claims import get_school_bop_claim, is_bop_claim_period, recommend_expense_type
 from .external_photos import access_token_matches, validate_external_identity, validate_external_nip
 from .staff_performance_pdf import build_staff_performance_pdf
+from .report_totals import parse_report_totals, parse_activity_count, activity_input_progress
 import psycopg2
 import base64
 import shutil
@@ -22,10 +23,48 @@ REPORT_AUDIT_STATUSES = {
 }
 
 
+@monev_bos_bp.context_processor
+def _required_school_activity_totals():
+    user = current_user()
+    if user and user.get("role") == "sekolah":
+        return {"reports_missing_activity_counts": queries.list_school_reports_missing_activity_counts(user["id"])}
+    return {"reports_missing_activity_counts": []}
+
+
+@monev_bos_bp.route("/sekolah/reports/<int:report_id>/complete-activity-counts", methods=["POST"])
+@role_required("sekolah")
+def sekolah_complete_activity_counts(report_id):
+    user = current_user()
+    report = queries.get_report_by_id(report_id)
+    if not report:
+        abort(404)
+    if report["school_id"] != user["id"]:
+        abort(403)
+    wants_json = request.accept_mimetypes.best == "application/json"
+    try:
+        counts = []
+        for field, label in [("bosp_activity_count", "Total kegiatan BOSP"),
+                             ("bop_activity_count", "Total kegiatan BOP")]:
+            # Existing counts remain authoritative even if the browser sends
+            # another value. This endpoint is only for missing declarations.
+            raw = report.get(field)
+            counts.append(parse_activity_count(raw if raw is not None else request.form.get(field), label))
+    except ValueError as exc:
+        if wants_json:
+            return jsonify(success=False, message=str(exc)), 400
+        flash(str(exc), "warning")
+        return redirect(url_for("monev_bos.sekolah_dashboard"))
+    queries.fill_missing_school_activity_counts(report_id, user["id"], *counts)
+    if wants_json:
+        return jsonify(success=True)
+    flash("Total kegiatan berhasil dilengkapi.", "success")
+    return redirect(url_for("monev_bos.sekolah_dashboard"))
+
+
 def _resolve_school_report_vendor(vendor_id_raw):
     """Resolve a globally selectable vendor while its verification is pending."""
-    if not vendor_id_raw:
-        return None, None, None
+    if not vendor_id_raw or not str(vendor_id_raw).strip():
+        return None, None, "Vendor / Narasumber wajib dipilih."
     if not str(vendor_id_raw).isdigit():
         return None, None, "Vendor / narasumber yang dipilih tidak valid."
 
@@ -50,6 +89,8 @@ def _resolve_school_report_vendors(vendor_id_values):
         if vendor_id is not None and vendor_id not in vendor_ids:
             vendor_ids.append(vendor_id)
             vendor_names.append(vendor_name)
+    if not vendor_ids:
+        return [], [], "Vendor / Narasumber wajib dipilih."
     return vendor_ids, vendor_names, None
 
 
@@ -1295,10 +1336,13 @@ def sekolah_report_form():
             flash("Laporan sudah tidak bisa diubah.", "warning")
             return redirect(url_for("monev_bos.sekolah_dashboard"))
             
-        bosp = _parse_float(request.form.get("bosp_amount"))
-        bop = _parse_float(request.form.get("bop_amount"))
-        queries.save_school_report_receipts(user["id"], active_period["id"], bosp, bop)
-        flash("Data penerimaan dana berhasil disimpan.", "success")
+        try:
+            totals = parse_report_totals(request.form)
+        except ValueError as exc:
+            flash(str(exc), "warning")
+            return render_template("monev_bos/sekolah/form.html", active_period=active_period, report=report), 400
+        queries.save_school_report_receipts(user["id"], active_period["id"], *totals)
+        flash("Total dana dan kegiatan berhasil disimpan.", "success")
         return redirect(url_for("monev_bos.sekolah_funds", period_id=period_id))
 
     return render_template("monev_bos/sekolah/form.html", active_period=active_period, report=report)
@@ -1334,6 +1378,7 @@ def sekolah_funds():
     return render_template("monev_bos/sekolah/funds.html", 
                            active_period=active_period, 
                            report=report,
+                           activity_completion=activity_input_progress(report, all_activities),
                            bos_count=len(bos_activities),
                            bop_count=len(bop_activities),
                            bos_realized=bos_realized,
@@ -2403,10 +2448,13 @@ def sekolah_activities():
                 flash("Laporan sudah tidak bisa diubah.", "warning")
                 return redirect(url_for("monev_bos.sekolah_activities", period_id=period_id, fund_source=fund_source))
             
-            bosp = _parse_float(request.form.get("bosp_amount"))
-            bop = _parse_float(request.form.get("bop_amount"))
-            queries.save_school_report_receipts(user["id"], active_period["id"], bosp, bop)
-            flash(f"Total Penerimaan Dana {fund_source} berhasil diperbarui.", "success")
+            try:
+                totals = parse_report_totals(request.form)
+            except ValueError as exc:
+                flash(str(exc), "warning")
+                return redirect(url_for("monev_bos.sekolah_report_form", period_id=period_id))
+            queries.save_school_report_receipts(user["id"], active_period["id"], *totals)
+            flash("Total dana dan kegiatan berhasil diperbarui.", "success")
             return redirect(url_for("monev_bos.sekolah_activities", period_id=period_id, fund_source=fund_source))
 
         if action == "add_activity":
@@ -2711,6 +2759,9 @@ def sekolah_activities():
             flash("Perubahan kegiatan berhasil disimpan. Status kegiatan kini kembali Pending dan notifikasi telah dikirim ke Staff Verifikator.", "success")
             
         elif action == "submit_report":
+            if report.get("bosp_activity_count") is None or report.get("bop_activity_count") is None:
+                flash("Lengkapi total kegiatan BOSP dan BOP sebelum mengirim laporan.", "warning")
+                return redirect(url_for("monev_bos.sekolah_report_form", period_id=period_id))
             queries.submit_school_report(report["id"])
             flash("Laporan berhasil disubmit ke tim monev.", "success")
             return redirect(url_for("monev_bos.sekolah_dashboard"))
@@ -2921,6 +2972,7 @@ def sekolah_activities():
                            active_period=active_period, 
                            report=report, 
                            report_notes=report_notes,
+                           activity_completion=activity_input_progress(report, all_activities),
                            activities=activities,
                            master_activities=master_activities,
                            school_story_posts=school_story_posts,
@@ -3635,6 +3687,7 @@ def staff_audit_report(report_id):
         fund_source=fund_source,
         activities=activities,
         activity_groups=activity_groups,
+        activity_completion=activity_input_progress(report, all_activities),
         audit_logs=audit_logs,
         checklists=checklists,
         audit_metrics=audit_metrics,
