@@ -54,8 +54,12 @@ menampilkan setiap hasil final secara terpisah.
 ## Performa staff
 
 Menu **Performa Staff** tersedia di `/portal/staff/performance`. Mode Gabungan,
-Tim, dan Individu dapat difilter menurut tanggal aktivitas WIB serta periode
-penilaian. Draft tanpa periode hanya muncul saat memilih semua periode.
+Tim, dan Individu dapat difilter menurut bulan, tahun, seluruh waktu (WIB),
+serta periode penilaian. Filter awal adalah Gabungan agar aktivitas Tim dan
+Individu langsung tercakup. Tampilan mengikuti Performa Staff Monev: leaderboard,
+peringkat, kartu ringkasan, rincian poin dengan paginasi, distribusi aksi,
+aktivitas pribadi terbaru, dan unduhan PDF tiga halaman. Skor menjumlahkan
+aspek, catatan, foto, kirim final, dan aksi pendukung unik (semuanya berbobot 1). Draft tanpa periode hanya muncul saat memilih semua periode.
 
 Perubahan skor, catatan, unggah/hapus foto, simpan draft, dan kirim final dicatat
 atas nama akun pelaku. Penyimpanan skor/catatan yang nilainya sama tidak membuat
@@ -64,8 +68,8 @@ untuk setiap pelaku; pengiriman dihitung unik per penilaian dan akun pengirim.
 Tidak memberikan kredit otomatis kepada seluruh anggota tim.
 
 Staff dapat melihat rincian aktivitas dirinya sendiri dan ringkasan kontribusi
-staff lain; admin dapat memilih rincian akun lain. Riwayat dibatasi 100 event
-terbaru, sedangkan ringkasan menghitung seluruh event pada filter. Data lama
+staff lain; admin dapat memilih rincian akun lain. Pengambilan riwayat dibatasi 100 event terbaru; halaman menampilkan 30 event
+dan PDF maksimal 34 event, sedangkan ringkasan menghitung seluruh event pada filter. Data lama
 yang belum merekam pelaku tidak direkonstruksi. Event mengikuti penilaian dan
 ikut terhapus jika admin menghapus penilaian tersebut; ini ringkasan pekerjaan
 yang masih tersimpan, bukan arsip audit penghapusan yang permanen.
