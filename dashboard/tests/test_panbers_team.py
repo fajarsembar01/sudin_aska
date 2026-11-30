@@ -180,6 +180,54 @@ class TeamDatabaseTests(unittest.TestCase):
             self.assertEqual(client.get('/portal/staff/performance?from=2026-12-01&to=2026-11-01').status_code, 400)
             self.assertEqual(client.get('/portal/staff/performance?assessment_mode=invalid').status_code, 400)
 
+    def test_performance_default_includes_team_and_unique_score(self):
+        from datetime import date
+        team.save_field(self.draft['id'], self.room, f'score:{self.aspect}', 4, 0, self.member)
+        team.save_field(self.draft['id'], self.room, f'score:{self.aspect}', 5, 1, self.member)
+        team.save_field(self.draft['id'], self.room, 'note', 'Contribution', 0, self.member)
+        app = Flask(__name__)
+        with app.test_request_context('/portal/staff/performance?period_scope=all'), patch.object(performance, 'current_user', return_value=self.member):
+            _, mode, selected, _, _, period = performance._selection()
+            self.assertEqual(mode, 'all')
+            rows, personal = performance._page_data(mode, period, None, selected)
+        summary = personal['summary']
+        self.assertEqual((summary['scores'], summary['notes'], summary['score']), (1, 1, 2))
+        self.assertEqual(summary['team_assessments'], 1)
+        self.assertEqual(sum(row['count'] for row in personal['action_counts']), 3)
+        self.assertEqual(len(personal['recent_actions']), 3)
+        self.assertEqual(personal['school_summaries'][0]['assessments'], 1)
+        self.assertGreater(summary['rank'], 0)
+
+    def test_performance_point_pagination_matches_unique_leaderboard(self):
+        from datetime import date
+        for index in range(12):
+            for repeat in range(2):
+                team.record_event(self.cur, self.draft['id'], self.room, f'score:{90000000 + index}', self.member['id'])
+        self.cur.execute("UPDATE portal_assessment_team_events SET created_at = '2026-10-31 17:00:00+00' WHERE assessment_id = %s", (self.draft['id'],))
+        app = Flask(__name__); app.secret_key = 'test'; app.register_blueprint(routes.portal_bp)
+        with patch.object(routes, 'current_user', return_value=self.member), patch.object(performance, 'current_user', return_value=self.member):
+            client = app.test_client()
+            url = f"/portal/staff/performance/point-details/{self.member['id']}?kind=scores&month=2026-11"
+            first, second, empty = [client.get(url + f'&page={page}').get_json() for page in (1, 2, 3)]
+            self.assertEqual((first['total'], len(first['items']), first['has_more']), (12, 10, True))
+            self.assertEqual((second['total'], len(second['items']), second['has_more']), (12, 2, False))
+            self.assertEqual((empty['total'], empty['items']), (12, []))
+            self.assertEqual(client.get(url.replace('2026-11', '2026-10')).get_json()['total'], 0)
+            self.assertEqual(client.get(url.replace('kind=scores', 'kind=invalid')).status_code, 400)
+        rows, _ = performance.performance_data('all', date(2026, 11, 1), date(2026, 11, 30), None, self.member['id'])
+        row = next(row for row in rows if row['staff_id'] == self.member['id'])
+        self.assertEqual((row['scores'], row['active_days']), (12, 1))
+
+    def test_performance_routes_reject_school_and_other_personal_reports(self):
+        app = Flask(__name__); app.secret_key = 'test'; app.register_blueprint(routes.portal_bp)
+        for user in [self.member, {**self.member, 'role': 'sekolah'}]:
+            with patch.object(routes, 'current_user', return_value=user), patch.object(performance, 'current_user', return_value=user):
+                client = app.test_client()
+                self.assertEqual(client.get(f"/portal/staff/performance/pdf?staff_id={self.owner['id']}").status_code, 403)
+                if user['role'] == 'sekolah':
+                    self.assertEqual(client.get('/portal/staff/performance').status_code, 403)
+                    self.assertEqual(client.get(f"/portal/staff/performance/point-details/{self.member['id']}?kind=scores").status_code, 403)
+
     def test_settings_database_default_is_enabled(self):
         self.cur.execute('INSERT INTO portal_team_assessment_settings (school_id) VALUES (%s) RETURNING enabled', (self.school,))
         self.assertTrue(self.cur.fetchone()['enabled'])

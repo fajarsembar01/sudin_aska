@@ -68,6 +68,8 @@ def create_app() -> Flask:
     app.config.update(
         TOA_SSO_ENABLED=os.getenv("TOA_SSO_ENABLED", "0").lower() in {"1", "true", "yes"},
         TOA_SSO_CLIENT_SECRET=os.getenv("TOA_SSO_CLIENT_SECRET", ""),
+        TOA_SSO_ISSUER=os.getenv("TOA_SSO_ISSUER", "https://admin.sudindikju2.com"),
+        TOA_SSO_ALLOW_LOCAL_HTTP=os.getenv("TOA_SSO_ALLOW_LOCAL_HTTP", "0").lower() in {"1", "true", "yes"},
         TOA_SSO_REDIRECT_URI=os.getenv("TOA_SSO_REDIRECT_URI", "https://toa.sudindikju2.com/auth/sso/admin/callback"),
         TOA_SSO_START_URL=os.getenv("TOA_SSO_START_URL", "https://toa.sudindikju2.com/auth/sso/admin/redirect"),
     )

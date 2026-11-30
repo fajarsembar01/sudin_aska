@@ -1,52 +1,278 @@
-{% extends 'portal/base_portal.html' %}
+{% extends "portal/base_portal.html" %}
+
 {% block title %}Performa Staff - Panberss{% endblock %}
 {% block portal_content %}
-<div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-  <div><h1 class="h4 mb-1">Performa Staff Panberss</h1><p class="text-muted small mb-0">Kontribusi individu berdasarkan perubahan yang berhasil disimpan.</p></div>
-</div>
-<form method="get" class="card card-body mb-3">
-  {% if selected_staff != current_user.id %}<input type="hidden" name="staff_id" value="{{ selected_staff }}">{% endif %}
-  <div class="row g-2 align-items-end">
-    <div class="col-6 col-lg-2"><label for="performanceMode" class="form-label small">Mode</label><select id="performanceMode" name="assessment_mode" class="form-select">
-      {% for value, label in [('all','Gabungan'),('team','Tim'),('individual','Individu')] %}<option value="{{ value }}" {{ 'selected' if mode == value }}>{{ label }}</option>{% endfor %}
-    </select></div>
-    <div class="col-6 col-lg-3"><label for="performancePeriod" class="form-label small">Periode penilaian</label><select id="performancePeriod" name="period_id" class="form-select"><option value="">Semua, termasuk draft</option>{% for period in periods %}<option value="{{ period.id }}" {{ 'selected' if period_id == period.id }}>{{ period.name }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-lg-2"><label class="form-label small" for="performanceFrom">Aktivitas dari</label><input id="performanceFrom" class="form-control" type="date" name="from" value="{{ start }}"></div>
-    <div class="col-6 col-lg-2"><label class="form-label small" for="performanceTo">Sampai</label><input id="performanceTo" class="form-control" type="date" name="to" value="{{ end }}"></div>
-    <div class="col-12 col-lg-3 d-flex gap-2"><button class="btn btn-primary flex-fill">Terapkan</button><a class="btn btn-outline-secondary" href="{{ url_for('portal.staff_performance', assessment_mode=mode, **{'from':'', 'to':''}) }}">Semua waktu</a></div>
-  </div>
-</form>
-<p class="small text-muted">Tanggal aktivitas menggunakan WIB. Draft belum memiliki periode hingga dikirim. Riwayat lama yang belum mencatat pelaku perubahan tidak dimasukkan; kontribusi tim hanya dihitung untuk anggota yang benar-benar mengisi.</p>
-<h2 class="h6 mb-3">{{ personal.full_name if personal else 'Kontribusi Anda' }}{% if selected_staff == current_user.id %} <span class="badge text-bg-primary">Anda</span>{% endif %}</h2>
-<div class="row g-2 mb-4">
-  {% for key, label in [('assessments','Penilaian dikerjakan'),('scores','Aspek diisi'),('notes','Catatan ruangan'),('photos','Foto ruangan'),('submissions','Dikirim sendiri'),('rooms','Ruangan disentuh')] %}
-  <div class="col-6 col-md-4 col-xl-2"><div class="card h-100"><div class="card-body p-3"><div class="h4 mb-1">{{ personal[key] if personal else 0 }}</div><div class="small text-muted">{{ label }}</div></div></div></div>
-  {% endfor %}
-</div>
-<h2 class="h6">Kontribusi staff</h2>
-<p class="small text-muted">Urutan berdasarkan jumlah aspek, catatan, dan foto ruangan yang diisi. Mengubah isian yang sama berulang kali tidak menambah jumlah kontribusi unik.</p>
-<div class="card mb-4"><div class="table-responsive">
-  <table class="table table-hover align-middle mb-0"><thead><tr><th>Staff</th><th>Tim / Individu</th><th>Aspek</th><th>Catatan</th><th>Foto</th><th>Kirim final</th><th>Aktivitas terakhir</th></tr></thead><tbody>
-  {% for row in leaderboard %}
-    <tr class="{{ 'table-primary' if row.staff_id == current_user.id }}">
-      <td class="text-nowrap">{% if current_user.role == 'admin' %}<a href="{{ url_for('portal.staff_performance', staff_id=row.staff_id, assessment_mode=mode, period_id=period_id, **{'from':start,'to':end}) }}">{{ row.full_name }}</a>{% else %}{{ row.full_name }}{% endif %}{% if row.staff_id == current_user.id %} <span class="badge text-bg-primary">Anda</span>{% endif %}</td>
-      <td>{{ row.team_assessments }} / {{ row.individual_assessments }}</td><td>{{ row.scores }}</td><td>{{ row.notes }}</td><td>{{ row.photos }}</td><td>{{ row.submissions }}</td><td class="small text-nowrap">{{ row.last_activity|jakarta if row.last_activity else 'Belum ada' }}</td>
-    </tr>
-  {% else %}<tr><td colspan="7" class="text-muted">Belum ada kontribusi tercatat.</td></tr>{% endfor %}
-  </tbody></table>
-</div></div>
-<h2 class="h6">Riwayat aktivitas {{ personal.full_name if personal else '' }}</h2>
-<p class="small text-muted">Maksimal 100 aktivitas terbaru pada filter ini. Jumlah di atas mencakup seluruh aktivitas yang cocok.</p>
-<div class="list-group">
-  {% for event in events %}
-  <div class="list-group-item py-3">
-    <div class="d-flex flex-wrap justify-content-between gap-1"><strong>{{ event.school_name }}</strong><span class="small text-muted">{{ event.created_at|jakarta }}</span></div>
-    <div class="small mt-1"><span class="badge {{ 'text-bg-primary' if event.assessment_mode == 'team' else 'text-bg-secondary' }}">{{ 'Tim' if event.assessment_mode == 'team' else 'Individu' }}</span>
-      {% if event.field_key.startswith('score:') %}Mengisi skor · {{ event.aspect_name or 'Aspek' }}{% elif event.field_key == 'note' %}Mengubah catatan{% elif event.field_key == 'photo' %}Mengunggah foto{% elif event.field_key == 'photo_delete' %}Menghapus foto{% elif event.field_key == 'submit' %}Mengirim final{% elif event.field_key == 'save_draft' %}Menyimpan draft{% else %}{{ event.field_key }}{% endif %}
-      {% if event.room_name %} · {{ event.room_name }}{% endif %}
+{% set summary = personal.summary or {} %}
+<style>
+    .staff-performance-page { max-width: 1500px; }
+    .staff-performance-hero { border: 0; border-radius: 16px; background: linear-gradient(135deg, #0d6efd, #174ea6); color: #fff; }
+    .staff-performance-card { border-radius: 12px; }
+    .staff-rank-number { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bs-primary-bg-subtle); color: var(--bs-primary); font-weight: 800; }
+    .staff-score-card { min-height: 112px; }
+    .staff-score-value { font-size: 1.8rem; line-height: 1; }
+    .staff-breakdown-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid var(--bs-border-color); border-radius: 999px; background: var(--bs-tertiary-bg); font-size: .72rem; }
+    .staff-performance-table th { white-space: nowrap; font-size: .72rem; text-transform: uppercase; color: var(--bs-secondary-color); }
+    .staff-performance-table td { vertical-align: middle; }
+    .staff-point-detail-trigger { border-bottom: 1px dashed var(--bs-primary) !important; cursor: pointer; }
+    .performance-points-popover { --bs-popover-max-width: min(440px, calc(100vw - 24px)); }
+    .performance-point-items { max-height: 340px; overflow-y: auto; min-width: min(360px, calc(100vw - 72px)); }
+    .performance-point-item + .performance-point-item { border-top: 1px solid var(--bs-border-color); }
+    .performance-detail-summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--bs-border-color); border-radius: 8px; background: var(--bs-tertiary-bg); font-size: .78rem; white-space: nowrap; }
+    .performance-detail-summary-item { display: inline-flex; align-items: center; gap: 4px; }
+    .performance-detail-summary-item:not(.d-none) + .performance-detail-summary-item:not(.d-none)::before { content: "·"; color: var(--bs-secondary-color); margin-right: 4px; }
+    @media (max-width: 767.98px) {
+        .staff-performance-page { padding-left: 10px !important; padding-right: 10px !important; }
+        .staff-performance-hero { border-radius: 10px; }
+        .staff-performance-hero .card-body { padding: 14px !important; }
+        .staff-performance-hero h1 { font-size: 1.05rem; }
+        .staff-score-card { min-height: 92px; }
+        .staff-score-value { font-size: 1.35rem; }
+    }
+</style>
+
+<div class="container-fluid py-3 py-md-4 staff-performance-page">
+    <div class="card staff-performance-hero shadow-sm mb-3">
+        <div class="card-body p-3 p-md-4 d-flex justify-content-between align-items-center gap-3 flex-wrap">
+            <div>
+                <div class="small text-white-50 fw-semibold mb-1"><i class="bi bi-trophy-fill me-1"></i> PANBERSS</div>
+                <h1 class="h3 fw-bold mb-1 text-white">Performa Staff Panberss</h1>
+                <p class="small text-white-50 mb-0">Peringkat dan bukti aktivitas penilaian pada periode terpilih.</p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('portal.staff_assignments') }}" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                    <i class="bi bi-arrow-left me-1"></i>Tugas Penilaian
+                </a>
+                <a href="{{ url_for('portal.staff_performance_pdf', period_scope=period.scope, month=period.selected_month, year=period.selected_year, assessment_mode=mode, period_id=period_id, staff_id=selected_staff, **period.extra_filters) }}" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+                </a>
+            </div>
+        </div>
     </div>
-    <div class="small text-muted mt-1">#{{ event.assessment_id }} · {{ event.period_name or 'Draft, belum ditetapkan periode' }}</div>
-  </div>
-  {% else %}<div class="list-group-item text-muted small">Belum ada aktivitas pada filter ini.</div>{% endfor %}
+
+    <div class="card bg-body border shadow-xs staff-performance-card mb-3">
+        <div class="card-body p-3">
+            <form method="get" class="d-flex align-items-end gap-2 flex-wrap">
+                {% if selected_staff != current_user.id %}<input type="hidden" name="staff_id" value="{{ selected_staff }}">{% endif %}
+                <div>
+                    <label for="performanceMode" class="form-label small fw-bold mb-1">Mode</label>
+                    <select id="performanceMode" name="assessment_mode" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for value, label in [('all','Gabungan'),('team','Tim'),('individual','Individu')] %}<option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="performancePeriod" class="form-label small fw-bold mb-1">Periode penilaian</label>
+                    <select id="performancePeriod" name="period_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Semua, termasuk draft</option>
+                        {% for item in periods %}<option value="{{ item.id }}" {% if period_id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="staffPerformanceScope" class="form-label small fw-bold mb-1">Rentang waktu</label>
+                    <select class="form-select form-select-sm" id="staffPerformanceScope" name="period_scope" onchange="this.form.submit()">
+                        <option value="month" {% if period.scope == 'month' %}selected{% endif %}>Per Bulan</option>
+                        <option value="year" {% if period.scope == 'year' %}selected{% endif %}>Per Tahun</option>
+                        <option value="all" {% if period.scope == 'all' %}selected{% endif %}>Seluruhnya</option>
+                    </select>
+                </div>
+                {% if period.scope == 'month' %}
+                <div>
+                    <label for="staffPerformanceMonth" class="form-label small fw-bold mb-1">Bulan</label>
+                    <input type="month" class="form-control form-control-sm" id="staffPerformanceMonth" name="month" value="{{ period.selected_month }}" onchange="this.form.submit()">
+                </div>
+                {% elif period.scope == 'year' %}
+                <div>
+                    <label for="staffPerformanceYear" class="form-label small fw-bold mb-1">Tahun</label>
+                    <select class="form-select form-select-sm" id="staffPerformanceYear" name="year" onchange="this.form.submit()">
+                        {% for year in period.year_options %}<option value="{{ year }}" {% if year == period.selected_year %}selected{% endif %}>{{ year }}</option>{% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <div class="ms-sm-auto small text-body-secondary pb-1">
+                    Aktivitas berdasarkan waktu pengerjaan: <strong>{{ period_label }}</strong>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <p class="small text-body-secondary">Aktivitas menggunakan WIB. Skor dihitung dari kontribusi unik per penilaian, ruangan, dan isian; perubahan berulang tidak menambah poin. Kontribusi tim mengikuti akun pelaku.</p>
+    {% if selected_staff != current_user.id %}<div class="alert alert-info small">Rincian pribadi: {{ personal.summary.staff_name or 'Akun terpilih' }}. <a href="{{ url_for('portal.staff_performance') }}">Kembali ke akun saya</a></div>{% endif %}
+    <div class="row g-2 g-md-3 mb-3">
+        {% for label, value, icon, color in [
+            ('Peringkat Saya', ('#' ~ summary.rank) if summary.rank else '-', 'trophy', 'warning'),
+            ('Total Skor', summary.score or 0, 'speedometer2', 'primary'),
+            ('Aspek Diisi', summary.scores or 0, 'check2-square', 'success'),
+            ('Catatan Ruangan', summary.notes or 0, 'person-vcard', 'warning'),
+            ('Penilaian Dikirim', summary.submissions or 0, 'file-earmark-check', 'info'),
+            ('Hari Aktif', summary.active_days or 0, 'calendar-check', 'secondary')
+        ] %}
+        <div class="col-6 col-lg">
+            <div class="card bg-body border shadow-xs staff-performance-card staff-score-card h-100">
+                <div class="card-body p-3">
+                    <div class="text-{{ color }} mb-2"><i class="bi bi-{{ icon }}"></i></div>
+                    <div class="staff-score-value fw-bold text-body">{{ value }}</div>
+                    <div class="small text-body-secondary mt-2">{{ label }}</div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card bg-body border shadow-xs staff-performance-card mb-3">
+        <div class="card-header bg-body py-3 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div>
+                <h2 class="h6 fw-bold mb-1">Leaderboard Staff</h2>
+                <div class="small text-body-secondary">Seluruh staff yang memiliki aktivitas pada {{ period_label }}.</div>
+            </div>
+            <div class="d-flex gap-1 flex-wrap">
+                {% for label in ['Aspek', 'Catatan', 'Foto', 'Kirim final', 'Pendukung'] %}<span class="staff-breakdown-chip">{{ label }} ×1</span>{% endfor %}
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 staff-performance-table">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Rank</th><th>Staff</th><th>Skor</th><th>Aspek</th><th>Catatan</th><th>Kirim Final</th><th>Foto</th><th>Hari Aktif</th><th>Aksi Terakhir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in leaderboard %}
+                    <tr {% if row.staff_id == current_user.id %}class="table-primary"{% endif %}>
+                        <td class="ps-3"><span class="staff-rank-number">{{ row.rank }}</span></td>
+                        <td>{% if current_user.role == 'admin' %}<a class="fw-bold" href="{{ url_for('portal.staff_performance', staff_id=row.staff_id, period_scope=period.scope, month=period.selected_month, year=period.selected_year, assessment_mode=mode, period_id=period_id, **period.extra_filters) }}">{{ row.staff_name }}</a>{% else %}<strong class="d-block">{{ row.staff_name or 'Staff' }}</strong>{% endif %}</td>
+                        <td><strong class="text-primary fs-5">{{ row.score }}</strong></td>
+                        {% for key, label in [('scores','Aspek diisi'),('notes','Catatan ruangan'),('submissions','Kirim final'),('photos','Foto ruangan')] %}
+                        <td><button type="button" class="btn btn-link p-0 text-body fw-bold text-decoration-none staff-point-detail-trigger" data-performance-detail-url="{{ url_for('portal.staff_performance_point_details', staff_id=row.staff_id, kind=key, period_scope=period.scope, month=period.selected_month, year=period.selected_year, assessment_mode=mode, period_id=period_id, **period.extra_filters) }}" data-performance-detail-title="{{ label }} ({{ row[key] }})">{{ row[key] }} <i class="bi bi-info-circle small text-primary"></i></button></td>
+                        {% endfor %}
+                        <td>{{ row.active_days }}</td>
+                        <td class="text-nowrap small">{{ row.last_action_at|jakarta if row.last_action_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="text-center text-body-secondary py-4">Belum ada aktivitas staff pada filter ini. Pilih Gabungan untuk melihat penilaian Tim dan Individu.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="card bg-body border shadow-xs staff-performance-card h-100">
+                <div class="card-header bg-body py-3"><h2 class="h6 fw-bold mb-0">Rincian Aksi Saya</h2></div>
+                <div class="card-body p-3">
+                    {% for row in personal.action_counts %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 py-2 {% if not loop.last %}border-bottom{% endif %}">
+                        <span class="small">{{ action_labels.get(row.action, row.action.replace('_', ' ').title()) }}</span>
+                        <span class="badge text-bg-primary rounded-pill">{{ row.count }}</span>
+                    </div>
+                    {% else %}<div class="text-body-secondary small">Belum ada aksi.</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="card bg-body border shadow-xs staff-performance-card h-100">
+                <div class="card-header bg-body py-3"><h2 class="h6 fw-bold mb-0">Aktivitas Terbaru Saya</h2></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead class="table-light"><tr><th class="ps-3">Waktu</th><th>Sekolah</th><th>Aksi</th><th>Ruangan / Aspek</th></tr></thead>
+                        <tbody>
+                            {% for row in personal.recent_actions %}
+                            <tr><td class="ps-3 text-nowrap small">{{ row.created_at|jakarta }}</td><td class="small">{{ row.school_name }}</td><td><span class="badge bg-body-tertiary text-body border">{{ action_labels.get(row.action, row.action) }}</span></td><td class="small">{{ row.activity_name }}</td></tr>
+                            {% else %}<tr><td colspan="4" class="text-center text-body-secondary py-4">Belum ada aktivitas.</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<div class="modal fade" id="staffPerformanceDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold mb-0" id="staffPerformanceDetailTitle">Rincian poin</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div id="staffPerformanceDetailList" class="performance-point-items"></div>
+                <div id="staffPerformanceDetailStatus" class="small text-body-secondary py-3 text-center"></div>
+                <button type="button" class="btn btn-outline-primary btn-sm w-100 d-none" id="staffPerformanceDetailMore">Muat lainnya</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (!window.bootstrap || !window.bootstrap.Modal) return;
+    const modalElement = document.getElementById('staffPerformanceDetailModal');
+    const modal = window.bootstrap.Modal.getOrCreateInstance(modalElement);
+    const title = document.getElementById('staffPerformanceDetailTitle');
+    const list = document.getElementById('staffPerformanceDetailList');
+    const status = document.getElementById('staffPerformanceDetailStatus');
+    const moreButton = document.getElementById('staffPerformanceDetailMore');
+    let baseUrl = '';
+    let nextPage = 1;
+    let loading = false;
+
+    function addItem(item, number) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'performance-point-item py-2';
+        const heading = document.createElement('div');
+        heading.className = 'd-flex align-items-start justify-content-between gap-2';
+        const name = document.createElement('div');
+        name.className = 'fw-semibold';
+        name.textContent = number + '. ' + (item.name || '-');
+        heading.appendChild(name);
+        const school = document.createElement('div');
+        school.className = 'small text-body-secondary mt-1';
+        school.textContent = item.school || 'Sekolah tidak tersedia';
+        wrapper.appendChild(heading);
+        wrapper.appendChild(school);
+        list.appendChild(wrapper);
+    }
+
+    async function loadPage(reset) {
+        if (loading || !baseUrl) return;
+        loading = true;
+        moreButton.disabled = true;
+        status.textContent = reset ? 'Memuat rincian...' : 'Memuat data berikutnya...';
+        try {
+            const url = new URL(baseUrl, window.location.origin);
+            url.searchParams.set('page', String(nextPage));
+            const response = await fetch(url.toString(), {headers: {'Accept': 'application/json'}});
+            const payload = await response.json();
+            if (!response.ok || !payload.success) throw new Error(payload.message || 'Rincian gagal dimuat.');
+            if (reset) {
+                list.replaceChildren();
+
+            }
+            const startNumber = (payload.page - 1) * payload.page_size;
+            payload.items.forEach(function (item, index) { addItem(item, startNumber + index + 1); });
+            nextPage = payload.page + 1;
+            status.textContent = payload.total ? ('Menampilkan ' + list.children.length + ' dari ' + payload.total + ' rincian') : 'Tidak ada rincian.';
+            moreButton.classList.toggle('d-none', !payload.has_more);
+        } catch (error) {
+            status.textContent = error.message || 'Rincian gagal dimuat.';
+            moreButton.classList.add('d-none');
+        } finally {
+            loading = false;
+            moreButton.disabled = false;
+        }
+    }
+
+    document.querySelectorAll('[data-performance-detail-url]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            baseUrl = trigger.dataset.performanceDetailUrl || '';
+            nextPage = 1;
+            list.replaceChildren();
+            moreButton.classList.add('d-none');
+            title.textContent = trigger.dataset.performanceDetailTitle || 'Rincian poin';
+            modal.show();
+            loadPage(true);
+        });
+    });
+    moreButton.addEventListener('click', function () { loadPage(false); });
+});
+</script>
 {% endblock %}

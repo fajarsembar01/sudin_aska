@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 from urllib.parse import urlencode, urlsplit
@@ -19,6 +20,13 @@ CODE_TTL_SECONDS = 120
 _OPAQUE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _VERIFIER = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
 _STATE = re.compile(r"^[A-Za-z0-9_-]{32,256}$")
+SCHOOL_METADATA_FIELDS = (
+    'headmaster_name', 'headmaster_nip', 'school_phone', 'coordinator_phone',
+    'cs_email', 'fax', 'rt', 'rw', 'postal_code', 'gmaps_url',
+    'student_count', 'inclusion_student_count', 'rombel_count', 'teacher_count',
+    'staff_count', 'empty_seats', 'empty_seats_by_grade', 'website', 'instagram',
+    'tiktok', 'youtube', 'wa_channel', 'telegram',
+)
 
 
 def sso_ready() -> bool:
@@ -27,13 +35,18 @@ def sso_ready() -> bool:
         return False
     callback = urlsplit(config.get("TOA_SSO_REDIRECT_URI", ""))
     start = urlsplit(config.get("TOA_SSO_START_URL", ""))
+    issuer = urlsplit(config.get("TOA_SSO_ISSUER", "https://admin.sudindikju2.com"))
+    urls = (callback, start, issuer)
+    local_http = config.get("TOA_SSO_ALLOW_LOCAL_HTTP", False) and all(
+        url.hostname in {"localhost", "127.0.0.1", "::1"} for url in urls
+    )
     return bool(
-        callback.scheme == start.scheme == "https"
+        all(url.scheme == "https" or (local_http and url.scheme == "http") for url in urls)
+        and callback.scheme == start.scheme
         and callback.netloc and callback.netloc == start.netloc
-        and not callback.username and not start.username
+        and issuer.netloc and not issuer.path
+        and all(not url.username and not url.password and not url.query and not url.fragment for url in urls)
         and callback.path and start.path
-        and not callback.query and not callback.fragment
-        and not start.query and not start.fragment
     )
 
 
@@ -55,11 +68,17 @@ def fetch_operator(user_id):
     with get_cursor() as cur:
         cur.execute("""
             SELECT u.id, u.email, u.full_name, u.school_id,
-                   s.npsn, s.name AS school_name, s.jenjang
+                   s.npsn, s.name AS school_name, s.jenjang, s.status,
+                   s.active AS school_active, s.updated_at AS source_updated_at,
+                   s.alamat AS address, s.latitude, s.longitude, s.logo_url, s.metadata,
+                   l.name AS village, k.name AS subdistrict
             FROM dashboard_users u
             JOIN portal_schools s ON s.id = u.school_id
+            LEFT JOIN portal_kelurahan l ON l.id = s.kelurahan_id
+            LEFT JOIN portal_kecamatan k ON k.id = l.kecamatan_id
             WHERE u.id = %s AND u.role = 'sekolah'
               AND COALESCE(u.account_status, 'approved') = 'approved'
+              AND s.active IS TRUE
               AND s.npsn IS NOT NULL AND BTRIM(s.npsn) <> ''
         """, (user_id,))
         row = cur.fetchone()
@@ -68,6 +87,28 @@ def fetch_operator(user_id):
 
 def _digest(code):
     return hashlib.sha256(code.encode("ascii")).hexdigest()
+
+
+def school_profile(operator):
+    metadata = operator.get('metadata') or {}
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except ValueError:
+            metadata = {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    profile = {key: metadata.get(key) for key in SCHOOL_METADATA_FIELDS}
+    profile.update({key: operator.get(key) for key in (
+        'npsn', 'jenjang', 'status', 'address', 'village', 'subdistrict',
+        'latitude', 'longitude', 'logo_url',
+    )})
+    profile['name'] = operator['school_name']
+    profile['source_id'] = operator['school_id']
+    profile['active'] = operator['school_active'] is True
+    updated_at = operator.get('source_updated_at')
+    profile['source_updated_at'] = updated_at.isoformat() if updated_at is not None else None
+    return profile
 
 
 def issue_code(operator, challenge, redirect_uri):
@@ -124,7 +165,7 @@ def authorize():
         return redirect(url_for("auth.login", next=request.full_path))
     operator = fetch_operator(user["id"])
     if not operator:
-        abort(403, "TOA hanya tersedia untuk akun sekolah yang disetujui dan memiliki NPSN.")
+        abort(403, "TOA hanya tersedia untuk akun yang disetujui, terhubung ke sekolah aktif, dan memiliki NPSN.")
     code = issue_code(operator, challenge, callback)
     return redirect(callback + "?" + urlencode({"code": code, "state": state}))
 
@@ -159,8 +200,8 @@ def token():
         return jsonify(error="invalid_grant"), 400
     # This is a one-time identity exchange, not an OAuth access-token issuer.
     return jsonify(
-        issuer="https://admin.sudindikju2.com", audience=CLIENT_ID,
+        issuer=current_app.config.get("TOA_SSO_ISSUER", "https://admin.sudindikju2.com"), audience=CLIENT_ID,
         user={"id": operator["id"], "sub": f"dashboard:{operator['id']}",
               "name": operator["full_name"], "email": operator["email"], "role": "operator"},
-        school={"npsn": operator["npsn"], "name": operator["school_name"], "jenjang": operator["jenjang"]},
+        school=school_profile(operator),
     )

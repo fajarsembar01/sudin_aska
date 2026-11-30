@@ -1,7 +1,7 @@
 # Login TOA melalui akun sekolah ASKA
 
-Sisi penyedia identitas ada di repo ini. Penerima login di repo `sofelijo/ANBK_TO`
-masih perlu dibuat sebelum integrasi diaktifkan. Domain admin:
+Sisi penyedia identitas ada di repo ini. Penerima login tersedia di repo
+`sofelijo/ANBK_TO`; kedua sisi harus terpasang sebelum integrasi diaktifkan. Domain admin:
 `https://admin.sudindikju2.com`; domain TOA: `https://toa.sudindikju2.com`.
 
 ## Hasil penelusuran autentikasi lama
@@ -26,6 +26,25 @@ Selama konfigurasi belum siap, menu dinonaktifkan dengan status **Segera tersedi
 Restart aplikasi setelah mengubah environment. Callback dan URL awal wajib HTTPS,
 berasal dari origin yang sama, dan tanpa query/fragment. Tidak perlu berbagi cookie,
 password, secret Flask/Laravel, atau akses database antaraplikasi.
+
+Untuk pengujian lokal di komputer yang sama, jalankan ASKA pada
+`http://127.0.0.1:5002` dan TOA pada `http://127.0.0.1:8000`. Set environment admin:
+
+```dotenv
+TOA_SSO_ENABLED=1
+TOA_SSO_ALLOW_LOCAL_HTTP=1
+TOA_SSO_ISSUER=http://127.0.0.1:5002
+TOA_SSO_START_URL=http://127.0.0.1:8000/auth/sso/admin/redirect
+TOA_SSO_REDIRECT_URI=http://127.0.0.1:8000/auth/sso/admin/callback
+TOA_SSO_CLIENT_SECRET=<secret-lokal-yang-sama-dengan-TOA>
+```
+
+Pada TOA gunakan `APP_ENV=local`, `APP_URL=http://127.0.0.1:8000`,
+`ADMIN_SSO_ENABLED=true`, `ADMIN_SSO_ALLOW_LOCAL_HTTP=true`, issuer/callback lokal
+yang sama, dan secret yang sesuai. Gunakan `SESSION_COOKIE=toa_session` agar
+cookie dua aplikasi pada host yang sama tidak bertabrakan. HTTP lokal hanya
+diterima dengan opt-in eksplisit dan seluruh URL pada host loopback
+(`127.0.0.1`, `localhost`, atau `::1`); domain production tetap wajib HTTPS.
 
 Tabel `dashboard_toa_sso_codes` ditambahkan oleh `ensure_dashboard_schema()`.
 Jika `ASKA_DASHBOARD_AUTO_INIT=0`, jalankan proses schema deployment yang biasa
@@ -87,7 +106,12 @@ saat penerbitan berikutnya. Penyimpanan database mendukung banyak worker.
        "email": "operator@example.com",
        "role": "operator"
      },
-     "school": {"npsn": "00123456", "name": "Sekolah Contoh", "jenjang": "SD"}
+     "school": {
+       "npsn": "00123456", "name": "Sekolah Contoh", "jenjang": "SD",
+       "source_id": 10, "active": true, "source_updated_at": "2026-11-29T10:00:00+00:00",
+       "subdistrict": "CILINCING", "village": "Semper Barat", "address": "Jalan Sekolah 1",
+       "headmaster_name": "Kepala Sekolah Uji", "headmaster_nip": "001234567890123456"
+     }
    }
    ```
 
@@ -101,6 +125,26 @@ saat penerbitan berikutnya. Penyimpanan database mendukung banyak worker.
    meningkatkan peran akun menjadi admin. Tangani bentrok email melalui proses
    pengaitan akun yang diverifikasi. Setelah berhasil, regenerasi sesi Laravel,
    login operator, dan redirect ke dashboard tanpa query kode.
+
+Profil sekolah juga menyertakan status, alamat, kelurahan/kecamatan, RT/RW,
+kode pos, koordinat/logo, nama dan NIP kepala sekolah, telepon sekolah/operator,
+email/faksimile, jumlah siswa/siswa inklusi/rombel/guru/staf/kursi kosong (termasuk
+per kelas), serta website dan kanal media sosial jika tersedia di ASKA.
+Metadata dikirim melalui daftar field khusus; pengaturan lain seperti QR buku
+tamu tidak disertakan. Field tambahan nullable agar instalasi lama tetap dapat
+login. TOA menormalkan kecamatan dan menyinkronkan profil setiap login SSO,
+termasuk sekolah yang sudah ada. NIP, RT/RW, dan kode pos tetap berupa string.
+
+Sekolah sumber wajib memiliki `active=TRUE` pada saat penerbitan maupun penukaran
+kode. Jika sekolah dinonaktifkan setelah kode diterbitkan, penukaran tetap ditolak
+dan kode tidak dapat dipakai ulang. `school.source_id` berisi ID `portal_schools`
+ASKA; `school.active` berupa boolean; `school.source_updated_at` berisi
+`portal_schools.updated_at` dalam ISO 8601 dengan zona waktu. Waktu sumber berbeda
+dari waktu sinkronisasi TOA. Referensi sumber disimpan bersama issuer dan dicatat
+pada audit login; pencocokan sekolah tetap menggunakan NPSN. Field baru opsional
+untuk kompatibilitas provider lama; terapkan kedua versi aplikasi untuk seluruh
+kontrol dan metadata ini. Pemeriksaan berlaku saat login SSO; sesi TOA yang sudah
+aktif tidak dicabut secara langsung.
 
 Status error: `400 invalid_grant` untuk kode salah/kedaluwarsa/dipakai ulang,
 verifier/callback salah, atau akun/sekolah berubah; `401 invalid_client` untuk
