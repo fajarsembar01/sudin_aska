@@ -21,6 +21,8 @@ Simpan nilai yang sama hanya di server admin dan server TOA. Jangan masukkan ke
 bundle frontend, URL, log, atau repository. Minimum 32 karakter.
 
 `TOA_SSO_ENABLED=0` secara default. Aktifkan setelah callback TOA tersedia.
+Menu TOA tetap terlihat pada pilihan layanan sekolah dan navigasi PANBERSS.
+Selama konfigurasi belum siap, menu dinonaktifkan dengan status **Segera tersedia**.
 Restart aplikasi setelah mengubah environment. Callback dan URL awal wajib HTTPS,
 berasal dari origin yang sama, dan tanpa query/fragment. Tidak perlu berbagi cookie,
 password, secret Flask/Laravel, atau akses database antaraplikasi.
