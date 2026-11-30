@@ -35,6 +35,7 @@ dashboard/tests/*
 !dashboard/tests/test_admin_performance_points.py
 !dashboard/tests/test_meeting_location.py
 !dashboard/tests/test_panbers_team.py
+!dashboard/tests/test_toa_sso.py
 !dashboard/tests/test_panbers_team.js
 !dashboard/tests/test_monev_shared_notes.py
 !dashboard/tests/test_monev_report_notes.js
@@ -55,6 +56,15 @@ dashboard/tests/*
 contoh/
 
 # Local exports & generated reports
+/outputs/
+/backup/
+/backups/
+*.dump
+*.backup
+*.bak
+/import_all_idempotent.sql
+/server_update_tanggal_edit.sql
+/update_tanggal_edit.sql
 portal_export*.sql
 data_export*.sql
 dashboard.db
@@ -65,6 +75,7 @@ uploads/
 # Node / NPM
 node_modules/
 package-lock.json
+!/package-lock.json
 
 # Playwright test artifacts
 playwright-report/
@@ -89,7 +100,25 @@ twitter_posts.txt
 
 # Agent config (Gemini/Antigravity)
 .agent/
+/.gemini/
 .wa_cc_session_a
+
+# Original reference PDFs; runtime knowledge is in kecerdasan/markdown/
+/kecerdasan/pdf/
+
+# Local debugging and one-off data maintenance
+/check_activity.py
+/scripts/resize_image.py
+/scripts/data_extractor.py
+/generate_tanggal_edit_sql.py
+/tutorial_update_tanggal_edit.md
+
+# Unused starter assets retained locally
+/sudindikju22/public/file.svg
+/sudindikju22/public/globe.svg
+/sudindikju22/public/next.svg
+/sudindikju22/public/vercel.svg
+/sudindikju22/public/window.svg
 
 # WhatsApp CC session aska
 .wa_cc_session_aska/

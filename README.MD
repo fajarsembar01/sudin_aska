@@ -56,6 +56,14 @@ Direktori penting:
 
 > Folder `backup/` tidak dipakai di produksi; abaikan saat melakukan penyesuaian.
 
+Hasil ekspor di `outputs/`, backup/dump database, cache agen (`.agent/`,
+`.gemini/`), unggahan lokal, state/konten Twitter, dan PDF sumber di
+`kecerdasan/pdf/` disimpan lokal dan diabaikan Git. `kecerdasan.build.md` juga
+merupakan hasil generate; runtime membaca `kecerdasan/markdown/` secara langsung.
+Pada instalasi baru, siapkan unggahan/data contoh dan konten Twitter sendiri jika
+fiturnya digunakan. Kode, migration SQL, Markdown pengetahuan aktif, PDF panduan
+aplikasi, dan lockfile dependensi tetap menjadi bagian repository.
+
 ---
 
 ## ✅ Prasyarat
