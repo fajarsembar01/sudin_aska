@@ -181,6 +181,9 @@ Mode ini tidak memberikan HTTPS otomatis maupun proteksi header tambahan, jadi p
 
 ## Troubleshooting
 
+Integrasi login operator ke TOA dijelaskan dalam [panduan SSO TOA](../docs/TOA_SSO.md),
+dengan contoh environment di [deploy/toa-sso.env.example](../deploy/toa-sso.env.example).
+
 - **Tidak bisa login** � pastikan user dibuat via CLI dan password benar, cek log `journalctl` untuk error DB.
 - **Grafik kosong** � data `chat_logs` mungkin belum ada dalam 14 hari terakhir.
 - **Ekspor CSV gagal** � periksa koneksi database dan pastikan filter tidak menghasilkan dataset terlalu besar.

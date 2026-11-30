@@ -64,6 +64,17 @@ def create_app() -> Flask:
 
     csrf = CSRFProtect(app)
 
+    from .toa_sso import toa_sso_bp, token as toa_sso_token
+    app.config.update(
+        TOA_SSO_ENABLED=os.getenv("TOA_SSO_ENABLED", "0").lower() in {"1", "true", "yes"},
+        TOA_SSO_CLIENT_SECRET=os.getenv("TOA_SSO_CLIENT_SECRET", ""),
+        TOA_SSO_REDIRECT_URI=os.getenv("TOA_SSO_REDIRECT_URI", "https://toa.sudindikju2.com/auth/sso/admin/callback"),
+        TOA_SSO_START_URL=os.getenv("TOA_SSO_START_URL", "https://toa.sudindikju2.com/auth/sso/admin/redirect"),
+    )
+    app.register_blueprint(toa_sso_bp)
+    # Server-to-server exchange authenticates with a dedicated client secret + PKCE.
+    csrf.exempt(toa_sso_token)
+
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error):
         from flask import jsonify, request
@@ -159,6 +170,8 @@ def create_app() -> Flask:
     @app.before_request
     def check_mandatory_whatsapp():
         from flask import request, redirect, url_for, flash, session
+        if request.endpoint == "toa_sso.token":
+            return None
         user = current_user()
         if not user:
             return None
