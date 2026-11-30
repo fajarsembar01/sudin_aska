@@ -128,9 +128,14 @@ class ToaSSOValidationTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 cards = render.call_args.kwargs['cards']
                 toa_cards = [card for card in cards if card['title'] == 'Try Out / TOA']
-                self.assertEqual(len(toa_cards), int(enabled))
+                self.assertEqual(len(toa_cards), 1)
+                self.assertEqual(toa_cards[0]['disabled'], not enabled)
                 if enabled:
                     self.assertEqual(toa_cards[0]['href'], '/auth/sso/toa')
+                    self.assertIsNone(toa_cards[0]['badge_text'])
+                else:
+                    self.assertIsNone(toa_cards[0]['href'])
+                    self.assertEqual(toa_cards[0]['badge_text'], 'Segera tersedia')
 
 
 @unittest.skipUnless(os.getenv('TOA_SSO_DB_TEST') == '1', 'Opt-in PostgreSQL tests with temporary tables and rollback')

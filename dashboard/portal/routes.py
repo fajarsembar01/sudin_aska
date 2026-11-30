@@ -2191,14 +2191,16 @@ def sekolah_home() -> Response:
         },
     ]
     from dashboard.toa_sso import sso_ready
-    if sso_ready():
-        cards.append({
-            "title": "Try Out / TOA",
-            "description": "Kelola Try Out Adaptif menggunakan akun sekolah Anda.",
-            "icon": "bi-megaphone",
-            "href": url_for("toa_sso.launch"),
-            "col_class": "col-lg-4 col-md-6 col-12",
-        })
+    toa_ready = sso_ready()
+    cards.append({
+        "title": "Try Out / TOA",
+        "description": "Kelola Try Out Adaptif menggunakan akun sekolah Anda." if toa_ready else "Layanan Try Out Adaptif sedang disiapkan.",
+        "icon": "bi-megaphone",
+        "href": url_for("toa_sso.launch") if toa_ready else None,
+        "disabled": not toa_ready,
+        "badge_text": None if toa_ready else "Segera tersedia",
+        "col_class": "col-lg-4 col-md-6 col-12",
+    })
     return render_template(
         "role_selection.html",
         page_title="ASKA Portal - Pilih Layanan Sekola",
