@@ -108,6 +108,25 @@ class ToaSSOValidationTests(unittest.TestCase):
             self.app.config['TOA_SSO_REDIRECT_URI'] = 'http://toa.sudindikju2.com/auth/sso/admin/callback'
             self.assertFalse(toa_sso.sso_ready())
 
+    def test_lan_http_requires_explicit_host_opt_in_and_debug_environment(self):
+        self.app.config.update(
+            TOA_SSO_ALLOW_LOCAL_HTTP=True,
+            TOA_SSO_ISSUER='http://192.168.1.10:5002',
+            TOA_SSO_START_URL='http://192.168.1.10:8000/auth/sso/admin/redirect',
+            TOA_SSO_REDIRECT_URI='http://192.168.1.10:8000/auth/sso/admin/callback',
+        )
+        with self.app.app_context():
+            self.assertFalse(toa_sso.sso_ready())
+            self.app.config['TOA_SSO_LOCAL_HTTP_HOSTS'] = ['192.168.1.10']
+            self.assertFalse(toa_sso.sso_ready())
+            self.app.debug = True
+            self.assertTrue(toa_sso.sso_ready())
+            self.app.config['TOA_SSO_ISSUER'] = 'http://192.168.1.11:5002'
+            self.assertFalse(toa_sso.sso_ready())
+            self.app.config['TOA_SSO_ISSUER'] = 'http://192.168.1.10:5002'
+            self.app.config['TOA_SSO_ALLOW_LOCAL_HTTP'] = False
+            self.assertFalse(toa_sso.sso_ready())
+
     def test_app_factory_exempts_only_token_exchange_from_csrf(self):
         from dashboard import create_app
         with patch.dict(os.environ, {'ASKA_DASHBOARD_AUTO_INIT': '0'}):
