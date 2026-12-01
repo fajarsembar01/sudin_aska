@@ -37,8 +37,11 @@ def sso_ready() -> bool:
     start = urlsplit(config.get("TOA_SSO_START_URL", ""))
     issuer = urlsplit(config.get("TOA_SSO_ISSUER", "https://admin.sudindikju2.com"))
     urls = (callback, start, issuer)
+    local_hosts = {"localhost", "127.0.0.1", "::1"}
+    if current_app.debug:
+        local_hosts.update(config.get("TOA_SSO_LOCAL_HTTP_HOSTS", []))
     local_http = config.get("TOA_SSO_ALLOW_LOCAL_HTTP", False) and all(
-        url.hostname in {"localhost", "127.0.0.1", "::1"} for url in urls
+        url.hostname in local_hosts for url in urls
     )
     return bool(
         all(url.scheme == "https" or (local_http and url.scheme == "http") for url in urls)
