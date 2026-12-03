@@ -364,16 +364,15 @@ class TeamDatabaseTests(unittest.TestCase):
             self.assertEqual(response.status_code,200)
             self.assertEqual(client.post(url,json=['invalid'],headers={'X-CSRFToken':token}).status_code,400)
 
-    def test_reopen_approval_does_not_collide_with_another_shared_draft(self):
+    def test_reopen_approval_preserves_another_shared_draft(self):
         self.assertTrue(queries.submit_assessment(self.draft['id'], actor=self.owner))
         request = queries.create_reopen_request(self.draft['id'], self.owner['id'])
         other = team.get_or_create_draft(self.school, self.member)
-        self.assertFalse(team.approve_reopen(self.draft['id'], request['id'], self.owner['id'], None))
-        self.assertEqual(queries.get_latest_reopen_request(self.draft['id'])['status'], 'pending')
-        self.assertEqual(queries.get_assessment_by_id(self.draft['id'])['status'], 'submitted')
-        self.assertTrue(queries.submit_assessment(other['id'], actor=self.member))
         self.assertTrue(team.approve_reopen(self.draft['id'], request['id'], self.owner['id'], None))
         self.assertEqual(queries.get_assessment_by_id(self.draft['id'])['status'], 'draft')
+        self.assertEqual(queries.get_assessment_by_id(other['id'])['status'], 'draft')
+        self.assertTrue(queries.get_assessment_by_id(self.draft['id'])['period_locked'])
+        self.assertEqual(queries.get_latest_reopen_request(self.draft['id'])['status'], 'approved')
 
     def test_no_active_period_blocks_final_and_keeps_draft(self):
         self.cur.execute('UPDATE portal_assessment_periods SET is_active = FALSE WHERE id = %s', (self.period_id,))

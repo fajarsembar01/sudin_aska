@@ -78,20 +78,17 @@ def member_snapshot(cur, team_id):
 
 def get_or_create_draft(school_id, user):
     with get_cursor(commit=True) as cur:
-        # One shared draft per school, independent of who opens it or when.
+        # Keep the current shared draft separate from reopened historical results.
+        # Reopened results stay period_locked and are opened by their explicit ID.
         cur.execute('SELECT id FROM portal_schools WHERE id = %s FOR UPDATE', (school_id,))
         if not cur.fetchone():
             raise ValueError('Sekolah tidak ditemukan.')
         assignment = assignment_for(school_id, user, cur=cur)
         if not assignment:
             raise PermissionError('Sekolah ini bukan penugasan tim Panberss Anda.')
-        cur.execute("SELECT * FROM portal_assessments WHERE school_id = %s AND assessment_mode = 'team' AND status = 'draft' FOR UPDATE", (school_id,))
+        cur.execute("SELECT * FROM portal_assessments WHERE school_id = %s AND assessment_mode = 'team' AND status = 'draft' AND period_locked = FALSE FOR UPDATE", (school_id,))
         draft = cur.fetchone()
         if draft:
-            if draft['period_locked']:
-                if not can_access(user, dict(draft), edit=True, cur=cur):
-                    raise PermissionError('Draft ini adalah hasil lama yang dibuka ulang untuk tim asalnya.')
-                return dict(draft)
             cur.execute('UPDATE portal_assessments SET monev_team_id = %s, team_name_snapshot = %s WHERE id = %s RETURNING *',
                         (assignment['team_id'], assignment['team_name'], draft['id']))
         else:
@@ -100,6 +97,35 @@ def get_or_create_draft(school_id, user):
                 VALUES (%s, %s, 'team', %s, %s, 5) RETURNING *""",
                 (school_id, user['id'], assignment['team_id'], assignment['team_name']))
         return dict(cur.fetchone())
+
+
+def list_reopened_drafts(user):
+    """List historical team results reopened for correction and accessible to user."""
+    where = [
+        "a.assessment_mode = 'team'",
+        "a.status = 'draft'",
+        "a.period_locked = TRUE",
+    ]
+    params = []
+    if user.get('role') != 'admin':
+        where.append("""EXISTS (
+            SELECT 1 FROM effective e
+            WHERE e.school_id = a.school_id
+              AND e.team_id = a.monev_team_id
+              AND e.enabled = TRUE
+              AND """ + MEMBERSHIP + """
+        )""")
+        params.extend([user['id'], user['id']])
+    query = "WITH effective AS (" + EFFECTIVE_ASSIGNMENTS + ") " if user.get('role') != 'admin' else ""
+    query += """SELECT a.id, a.school_id, a.period_id, a.team_name_snapshot,
+            s.name AS school_name, s.npsn, p.name AS period_name
+        FROM portal_assessments a
+        JOIN portal_schools s ON s.id = a.school_id
+        LEFT JOIN portal_assessment_periods p ON p.id = a.period_id
+        WHERE """ + " AND ".join(where) + " ORDER BY a.updated_at DESC NULLS LAST, a.id DESC"
+    with get_cursor() as cur:
+        cur.execute(query, params)
+        return [dict(row) for row in cur.fetchall()]
 
 
 def list_history(user):
@@ -262,10 +288,7 @@ def reopen_with_cursor(cur, assessment_id):
         return False
     if row['assessment_mode'] == 'team':
         cur.execute('SELECT id FROM portal_schools WHERE id = %s FOR UPDATE', (row['school_id'],))
-        cur.execute("SELECT id FROM portal_assessments WHERE school_id = %s AND assessment_mode = 'team' AND status = 'draft' AND id <> %s", (row['school_id'], assessment_id))
-        if cur.fetchone():
-            return False
-    cur.execute("UPDATE portal_assessments SET status = 'draft', submitted_at = NULL WHERE id = %s RETURNING id", (assessment_id,))
+    cur.execute("UPDATE portal_assessments SET status = 'draft', submitted_at = NULL, updated_at = NOW() WHERE id = %s RETURNING id", (assessment_id,))
     return cur.fetchone() is not None
 
 
