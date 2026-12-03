@@ -6,10 +6,11 @@
   const summary = document.getElementById('teamSearchSummary');
   const groups = [
     { root: 'teamAssignments', empty: 'teamAssignmentsEmpty' },
+    { root: 'reopenedTeamDrafts', empty: null },
     { root: 'teamHistory', empty: 'teamHistoryEmpty' }
   ].map(function (group) {
     return {
-      empty: document.getElementById(group.empty),
+      empty: group.empty ? document.getElementById(group.empty) : null,
       items: Array.from(document.getElementById(group.root).querySelectorAll('[data-team-search]'))
     };
   });
@@ -27,12 +28,12 @@
         item.classList.toggle('d-none', !matches);
         if (matches) count += 1;
       });
-      group.empty.hidden = !terms.length || !group.items.length || count > 0;
+      if (group.empty) group.empty.hidden = !terms.length || !group.items.length || count > 0;
       return count;
     });
     clear.hidden = !input.value;
     summary.hidden = !terms.length;
-    summary.textContent = counts[0] + ' sekolah penugasan · ' + counts[1] + ' hasil tim ditemukan';
+    summary.textContent = counts[0] + ' sekolah penugasan · ' + counts[1] + ' hasil yang perlu diperbaiki · ' + counts[2] + ' hasil tim ditemukan';
   }
   input.addEventListener('input', filter);
   clear.addEventListener('click', function () {

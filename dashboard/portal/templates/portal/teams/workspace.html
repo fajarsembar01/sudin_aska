@@ -10,6 +10,19 @@
     </div>
   </div>
   <div class="alert alert-light border small">Periode saat kirim final: <strong>{{ active_period.name if active_period else 'Belum ada periode aktif' }}</strong>. Semua anggota tim dapat mengisi dan mengirim hasil.</div>
+  <section class="mb-4" aria-labelledby="reopenedTeamDraftsHeading" {% if not reopened_drafts %}hidden{% endif %}>
+    <h2 class="h6" id="reopenedTeamDraftsHeading">Perlu diperbaiki</h2>
+    <p class="small text-muted">Hasil yang dibuka kembali tetap terpisah dari draft penilaian tim yang sedang berjalan.</p>
+    <div class="list-group" id="reopenedTeamDrafts">
+      {% for draft in reopened_drafts %}
+      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
+           data-team-search="{{ draft.school_name }} {{ draft.npsn or '' }} {{ draft.team_name_snapshot or '' }} {{ draft.period_name or '' }} {{ draft.id }}">
+        <div><strong>{{ draft.school_name }}</strong><div class="small text-muted">{{ draft.team_name_snapshot or 'Penilaian Tim' }} · {{ draft.period_name or 'Tanpa periode' }} · #{{ draft.id }}</div></div>
+        <a class="btn btn-warning btn-sm" href="{{ url_for('portal.assess', school_id=draft.school_id, mode='team', assessment_id=draft.id) }}">Lanjutkan perbaikan</a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
   <div class="mb-3" role="search">
     <label class="form-label small fw-semibold" for="teamSearch">Cari sekolah atau tim</label>
     <div class="input-group">

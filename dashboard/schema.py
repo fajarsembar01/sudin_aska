@@ -1658,7 +1658,6 @@ ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS team_name_snapshot TEXT;
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS team_members_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS submitted_by INTEGER REFERENCES dashboard_users(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_portal_assessments_mode ON portal_assessments (assessment_mode, status, period_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_portal_team_one_draft ON portal_assessments (school_id) WHERE assessment_mode = 'team' AND status = 'draft';
 CREATE TABLE IF NOT EXISTS portal_team_assessment_settings (
     school_id INTEGER PRIMARY KEY REFERENCES portal_schools(id) ON DELETE CASCADE,
     enabled BOOLEAN NOT NULL DEFAULT TRUE,
@@ -1685,6 +1684,20 @@ CREATE TABLE IF NOT EXISTS portal_assessment_presence (
 ALTER TABLE portal_assessment_photos ADD COLUMN IF NOT EXISTS uploaded_by INTEGER REFERENCES dashboard_users(id) ON DELETE SET NULL;
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS period_locked BOOLEAN NOT NULL DEFAULT FALSE;
 UPDATE portal_assessments SET period_locked = TRUE WHERE period_locked = FALSE AND (status IN ('submitted', 'verified') OR submitted_at IS NOT NULL);
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname = current_schema() AND indexname = 'idx_portal_team_one_draft'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname = current_schema() AND indexname = 'idx_portal_team_one_draft'
+          AND indexdef ILIKE '%period_locked%'
+    ) THEN
+        DROP INDEX idx_portal_team_one_draft;
+    END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_portal_team_one_draft ON portal_assessments (school_id) WHERE assessment_mode = 'team' AND status = 'draft' AND period_locked = FALSE;
 CREATE TABLE IF NOT EXISTS portal_assessment_team_events (
     id BIGSERIAL PRIMARY KEY,
     assessment_id INTEGER NOT NULL REFERENCES portal_assessments(id) ON DELETE CASCADE,

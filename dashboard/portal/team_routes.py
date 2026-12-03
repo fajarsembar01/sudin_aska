@@ -41,10 +41,11 @@ def team_workspace():
         abort(403)
     assignments = team.list_assignments(user)
     with get_cursor() as cur:
-        cur.execute("SELECT id, school_id FROM portal_assessments WHERE assessment_mode = 'team' AND status = 'draft'")
+        cur.execute("SELECT id, school_id FROM portal_assessments WHERE assessment_mode = 'team' AND status = 'draft' AND period_locked = FALSE")
         drafts = {r['school_id']: r['id'] for r in cur.fetchall()}
     return render_template('portal/teams/workspace.html', assignments=assignments,
-        drafts=drafts, history=team.list_history(user), active_period=get_active_period())
+        drafts=drafts, reopened_drafts=team.list_reopened_drafts(user),
+        history=team.list_history(user), active_period=get_active_period())
 
 
 @portal_bp.route('/admin/penugasan-tim', methods=['GET', 'POST'])
