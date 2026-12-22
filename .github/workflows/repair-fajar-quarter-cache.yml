@@ -46,8 +46,18 @@ jobs:
 
           before = quarter_count()
           inserted = 0
+          expected = set()
           for batch in fetch_commit_batches(repository, username, since=None):
+              expected.update(row["sha"] for row in batch)
               inserted += _save_commit_batch(repository, username, batch)
           stats = hydrate_commit_line_stats(repository, username, start=None, end=None)
           print(f"Triwulan 4 fajarsembar01: sebelum={before}, baru={inserted}, sesudah={quarter_count()}, statistik={stats['updated']}")
+          with get_cursor() as cur:
+              cur.execute("""SELECT github_username, commit_sha FROM github_admin_commits
+                  WHERE repository = %s AND commit_sha = ANY(%s)""", (repository, list(expected)))
+              owners = {row["commit_sha"]: row["github_username"] for row in cur.fetchall()}
+          print(f"GitHub non-merge total={len(expected)}, cache total={len(owners)}")
+          for sha in sorted(expected):
+              if owners.get(sha, "").lower() != username:
+                  print(f"Atribusi lain atau hilang: {sha} owner={owners.get(sha, '<tidak ada>')}")
           PY
