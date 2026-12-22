@@ -53,7 +53,9 @@ jobs:
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
              sha256sum dashboard/portal/routes.py dashboard/portal/templates/portal/sekolah/rooms.html && \
-             systemctl is-active aska-dashboard.service"
+             systemctl is-active aska-dashboard.service && \
+             curl --silent --show-error --output /dev/null --write-out 'Dashboard HTTP %{http_code}\\n' \
+               --max-time 10 http://127.0.0.1:8000/auth/login"
 
       - name: 📦 Deploy perbaikan profil sekolah
         if: ${{ inputs.profile_fix_only && !inputs.profile_fix_check_only }}
