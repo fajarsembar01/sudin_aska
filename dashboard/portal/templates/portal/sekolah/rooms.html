@@ -1499,6 +1499,19 @@
                                         value="{{ (school_profile.metadata.cs_email if school_profile else '') or '' }}">
                                     <div class="invalid-feedback" id="modalCsEmail-error"></div>
                                 </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Nama Kepala Sekolah <span class="text-danger" style="font-weight: 100;">*</span></label>
+                                    <input type="text" class="form-control" id="modalHeadmasterName"
+                                        value="{{ (school_profile.metadata.headmaster_name if school_profile else '') or '' }}">
+                                    <div class="invalid-feedback" id="modalHeadmasterName-error"></div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">NIP Kepala Sekolah <span class="text-danger" style="font-weight: 100;">*</span></label>
+                                    <input type="text" class="form-control" id="modalHeadmasterNip"
+                                        placeholder="18 digit atau - jika tidak memiliki NIP"
+                                        value="{{ (school_profile.metadata.headmaster_nip if school_profile else '') or '' }}">
+                                    <div class="invalid-feedback" id="modalHeadmasterNip-error"></div>
+                                </div>
                             </div>
                         </div>
                         <div class="carousel-item">
@@ -1642,6 +1655,8 @@
             if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return 'Format email tidak valid';
             return '';
         },
+        'modalHeadmasterName': function (v) { return !v ? 'Nama kepala sekolah wajib diisi' : ''; },
+        'modalHeadmasterNip': function (v) { return !v ? "NIP kepala sekolah wajib diisi (ketik '-' jika tidak memiliki NIP)" : ''; },
         'modalWebsite': function (v) { return (v && !/^https?:\/\/.+/.test(v)) ? 'Format harus URL (https://...)' : ''; },
     };
 
@@ -1729,6 +1744,8 @@
             fax: document.getElementById('modalFax').value.trim(),
             coordinator_phone: document.getElementById('modalCoordinatorPhone').value.trim(),
             cs_email: document.getElementById('modalCsEmail').value.trim(),
+            headmaster_name: document.getElementById('modalHeadmasterName').value.trim(),
+            headmaster_nip: document.getElementById('modalHeadmasterNip').value.trim(),
             website: document.getElementById('modalWebsite').value.trim(),
             telegram: document.getElementById('modalTelegram').value.trim(),
             instagram: document.getElementById('modalInstagram').value.trim(),
@@ -1791,6 +1808,8 @@
             if (!data.cs_email) return "Email sekolah (CS) wajib diisi.";
             var emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
             if (!emailRegex.test(data.cs_email)) return "Format email sekolah (CS) tidak valid.";
+            if (!data.headmaster_name) return "Nama Kepala Sekolah wajib diisi.";
+            if (!data.headmaster_nip) return "NIP Kepala Sekolah wajib diisi (ketik '-' jika tidak memiliki NIP).";
             return "";
         }
         return "";
@@ -1863,22 +1882,22 @@
             }
             showError("");
             try {
-                var res = await fetch("{{ url_for('portal.sekolah_profile') }}", {
+                saveBtn.disabled = true;
+                var res = await fetch("{{ url_for('portal.api_sekolah_profile') }}", {
                     method: "POST",
-                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                    body: new URLSearchParams(payload),
+                    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                    body: JSON.stringify(payload),
                 });
-                if (res.redirected) {
-                    window.location.href = res.url;
-                    return;
-                }
-                if (res.ok) {
+                var result = await res.json();
+                if (res.ok && result.success) {
                     window.location.href = "{{ url_for('portal.sekolah_rooms') }}";
                     return;
                 }
-                showError("Gagal menyimpan, coba lagi.");
+                showError((result.errors && result.errors.join(' ')) || result.message || "Gagal menyimpan, coba lagi.");
             } catch (err) {
                 showError("Terjadi kesalahan jaringan.");
+            } finally {
+                saveBtn.disabled = false;
             }
         });
     }
@@ -1948,7 +1967,7 @@
 
 
     // Update stepper on field change to reflect validation status
-    ['modalAlamat', 'modalKelurahan', 'modalKecamatan', 'modalGmaps', 'modalRT', 'modalRW', 'modalPostalCode', 'modalStudents', 'modalInclusionStudents', 'modalEmpty', 'modalTeachers', 'modalStaff', 'modalRombel', 'modalSchoolPhone', 'modalFax', 'modalCoordinatorPhone', 'modalCsEmail'].forEach(function (id) {
+    ['modalAlamat', 'modalKelurahan', 'modalKecamatan', 'modalGmaps', 'modalRT', 'modalRW', 'modalPostalCode', 'modalStudents', 'modalInclusionStudents', 'modalEmpty', 'modalTeachers', 'modalStaff', 'modalRombel', 'modalSchoolPhone', 'modalFax', 'modalCoordinatorPhone', 'modalCsEmail', 'modalHeadmasterName', 'modalHeadmasterNip'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
             el.addEventListener('input', function () { setActiveDot(currentStep); });

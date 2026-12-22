@@ -257,6 +257,74 @@ class TeamDatabaseTests(unittest.TestCase):
         self.assertIsNone(team.assignment_for(self.school, self.old_member))
         self.assertIsNone(team.assignment_for(self.school, self.outsider))
 
+    def add_collaborating_team(self):
+        self.cur.execute('''INSERT INTO monev_bos_assignments (team_id, school_id, period_id)
+            SELECT %s, school_id, period_id FROM monev_bos_assignments
+            WHERE team_id = %s AND school_id = %s''',
+            (self.old_team, self.team_id, self.outsider['id']))
+
+    def test_two_teams_share_one_card_draft_and_conflict_protection(self):
+        self.add_collaborating_team()
+        for user in [self.member, self.old_member]:
+            assignments = [a for a in team.list_assignments(user) if a['school_id'] == self.school]
+            self.assertEqual(len(assignments), 1)
+            self.assertEqual(set(assignments[0]['team_ids']), {self.team_id, self.old_team})
+            self.assertEqual(assignments[0]['team_name'], 'Team Test + Older Team')
+            draft = team.get_or_create_draft(self.school, user)
+            self.assertEqual(draft['id'], self.draft['id'])
+            self.assertEqual(draft['team_name_snapshot'], 'Team Test + Older Team')
+        team.save_field(self.draft['id'], self.room, 'note', 'First team', 0, self.member)
+        self.assertEqual(team.state(self.draft['id'], self.old_member)['notes'][0]['notes'], 'First team')
+        with self.assertRaises(team.TeamConflict):
+            team.save_field(self.draft['id'], self.room, 'note', 'Stale second team', 0, self.old_member)
+        team.save_field(self.draft['id'], self.room, 'note', 'Both teams', 1, self.old_member)
+        self.cur.execute('DELETE FROM monev_bos_assignments WHERE team_id = %s AND school_id = %s',
+                         (self.old_team, self.outsider['id']))
+        self.assertFalse(team.can_access(self.old_member, self.draft, edit=True))
+        self.assertTrue(team.can_access(self.member, self.draft, edit=True))
+
+    def test_collaborating_members_are_snapshotted_and_can_reopen(self):
+        self.add_collaborating_team()
+        # Belonging to both teams must not duplicate the member snapshot.
+        self.cur.execute('INSERT INTO monev_bos_team_members (team_id, staff_id) VALUES (%s, %s)',
+                         (self.old_team, self.member['id']))
+        self.assertTrue(queries.submit_assessment(self.draft['id'], actor=self.old_member))
+        final = queries.get_assessment_by_id(self.draft['id'])
+        self.assertEqual(set(final['team_ids_snapshot']), {self.team_id, self.old_team})
+        self.assertEqual(final['team_name_snapshot'], 'Team Test + Older Team')
+        self.assertEqual(sorted(m['id'] for m in final['team_members_snapshot']),
+                         sorted(u['id'] for u in [self.owner, self.member, self.old_member]))
+        self.assertTrue(queries.reopen_assessment(final['id']))
+        reopened = queries.get_assessment_by_id(final['id'])
+        self.assertTrue(team.can_access(self.member, reopened, edit=True))
+        self.assertTrue(team.can_access(self.old_member, reopened, edit=True))
+        self.assertIn(final['id'], [r['id'] for r in team.list_reopened_drafts(self.member)])
+        self.assertIn(final['id'], [r['id'] for r in team.list_reopened_drafts(self.old_member)])
+        # A newly assigned third team may edit new drafts, not this reopened result.
+        self.cur.execute("INSERT INTO monev_bos_teams (name, leader_id) VALUES ('New third team', %s) RETURNING id", (self.outsider['id'],))
+        new_team = self.cur.fetchone()['id']
+        self.cur.execute('''INSERT INTO monev_bos_assignments (team_id, school_id, period_id)
+            SELECT %s, school_id, period_id FROM monev_bos_assignments
+            WHERE team_id = %s AND school_id = %s''', (new_team, self.team_id, self.outsider['id']))
+        self.assertFalse(team.can_access(self.outsider, reopened, edit=True))
+        self.assertTrue(queries.submit_assessment(final['id'], actor=self.old_member))
+        self.cur.execute('DELETE FROM monev_bos_teams WHERE id = ANY(%s)', ([self.team_id, self.old_team],))
+        final = queries.get_assessment_by_id(final['id'])
+        for user in [self.owner, self.member, self.old_member]:
+            self.assertTrue(team.can_access(user, final))
+            self.assertIn(final['id'], [r['id'] for r in team.list_history(user)])
+        self.assertFalse(team.can_access(self.outsider, final))
+
+    def test_legacy_reopened_result_stays_limited_to_original_team(self):
+        self.assertTrue(queries.submit_assessment(self.draft['id'], actor=self.member))
+        self.cur.execute("UPDATE portal_assessments SET team_ids_snapshot = '{}' WHERE id = %s", (self.draft['id'],))
+        self.add_collaborating_team()
+        self.assertTrue(queries.reopen_assessment(self.draft['id']))
+        reopened = queries.get_assessment_by_id(self.draft['id'])
+        self.assertTrue(team.can_access(self.member, reopened, edit=True))
+        self.assertFalse(team.can_access(self.old_member, reopened, edit=True))
+        self.assertNotIn(self.draft['id'], [r['id'] for r in team.list_reopened_drafts(self.old_member)])
+
     def test_shared_draft_and_individual_draft_are_separate(self):
         other = team.get_or_create_draft(self.school, self.member)
         individual = queries.create_assessment(self.school, self.owner['id'])

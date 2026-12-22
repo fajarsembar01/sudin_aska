@@ -6233,6 +6233,12 @@ def api_sekolah_profile() -> Response:
             return jsonify({"success": False, "errors": form_errors}), 400
 
         _save_school_profile(school["id"], payload)
+        phone_val = payload.get("coordinator_phone") or payload.get("school_phone")
+        if phone_val:
+            session_user = session.get("user", {})
+            session_user["whatsapp_number"] = phone_val
+            session_user["phone"] = phone_val
+            session["user"] = session_user
         return jsonify(
             {"success": True, "message": "Profil sekolah berhasil diperbarui."}
         )

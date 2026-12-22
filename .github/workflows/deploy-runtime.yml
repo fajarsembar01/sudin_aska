@@ -91,6 +91,12 @@ jobs:
           rsync -avz --progress \
             dashboard/schema.py \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/schema.py
+          rsync -avz --progress \
+            dashboard/migrations/065_monev_multi_team_assignments.sql \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/migrations/
+          rsync -avz --progress \
+            scripts/run_monev_multi_team_migration.py \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/scripts/
 
       - name: 🔄 Reload ASKA di server
         run: |
@@ -104,6 +110,12 @@ jobs:
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
              ./venv/bin/python -c 'from dashboard.layanan.queries import ensure_schema; ensure_schema()'"
+
+      - name: 🗃️ Migrasi kolaborasi tim MONEV BOS
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
+             ./venv/bin/python scripts/run_monev_multi_team_migration.py"
 
       - name: 🔄 Restart dashboard
         run: |

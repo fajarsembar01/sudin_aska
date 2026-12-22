@@ -2,13 +2,15 @@
 import json
 from dashboard.db_access import get_cursor
 
-# Resolve the newest ACTIVE assignment before checking membership, so an older
-# team cannot retain access when a newer active assignment belongs to another team.
+# All teams in the newest active period collaborate. Older periods do not grant
+# access merely because the user belonged to a team assigned there.
 EFFECTIVE_ASSIGNMENTS = """
-    SELECT DISTINCT ON (school.id) school.id AS school_id, school.name AS school_name,
+    SELECT * FROM (
+    SELECT DISTINCT ON (school.id, a.team_id, p.id) school.id AS school_id, school.name AS school_name,
            school.npsn, school.jenjang, a.team_id, t.name AS team_name, t.leader_id,
            p.id AS monev_period_id, p.year, p.tw,
-           COALESCE(setting.enabled, TRUE) AS enabled
+           COALESCE(setting.enabled, TRUE) AS enabled,
+           DENSE_RANK() OVER (PARTITION BY school.id ORDER BY p.year DESC, p.tw DESC, p.id DESC) AS period_rank
     FROM monev_bos_assignments a
     JOIN monev_bos_periods p ON p.id = a.period_id AND p.is_active = TRUE
     JOIN monev_bos_teams t ON t.id = a.team_id
@@ -20,7 +22,8 @@ EFFECTIVE_ASSIGNMENTS = """
         LIMIT 1
     ) school ON school.active = TRUE
     LEFT JOIN portal_team_assessment_settings setting ON setting.school_id = school.id
-    ORDER BY school.id, p.year DESC, p.tw DESC, p.id DESC, a.id DESC
+    ORDER BY school.id, a.team_id, p.id, a.id DESC
+    ) ranked WHERE period_rank = 1
 """
 MEMBERSHIP = """(e.leader_id = %s OR EXISTS (
     SELECT 1 FROM monev_bos_team_members tm WHERE tm.team_id = e.team_id AND tm.staff_id = %s
@@ -33,21 +36,41 @@ class TeamConflict(ValueError):
 
 def list_assignments(user=None, include_disabled=False, cur=None):
     where, params = [], []
+    membership = 'FALSE'
+    if user and user.get('role') != 'admin':
+        membership = MEMBERSHIP
+        params.extend([user['id'], user['id']])
     if not include_disabled:
         where.append('e.enabled = TRUE')
     if user and user.get('role') != 'admin':
-        where.append(MEMBERSHIP)
+        where.append('EXISTS (SELECT 1 FROM effective mine WHERE mine.school_id = e.school_id AND '
+                     + MEMBERSHIP.replace('e.', 'mine.') + ')')
         params.extend([user['id'], user['id']])
-    query = 'WITH effective AS (' + EFFECTIVE_ASSIGNMENTS + ') SELECT e.* FROM effective e'
+    query = ('WITH effective AS (' + EFFECTIVE_ASSIGNMENTS + ') SELECT e.*, '
+             + membership + ' AS is_member FROM effective e')
     if where:
         query += ' WHERE ' + ' AND '.join(where)
-    query += ' ORDER BY e.school_name'
+    query += ' ORDER BY e.school_name, e.school_id, e.team_id'
     if cur is not None:
         cur.execute(query, params)
-        return [dict(row) for row in cur.fetchall()]
-    with get_cursor() as cursor:
-        cursor.execute(query, params)
-        return [dict(row) for row in cursor.fetchall()]
+        rows = cur.fetchall()
+    else:
+        with get_cursor() as cursor:
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+    schools = {}
+    for row in rows:
+        row = dict(row)
+        group = schools.setdefault(row['school_id'], {
+            **row, 'team_ids': [], 'team_names': [], 'member_team_ids': [],
+        })
+        group['team_ids'].append(row['team_id'])
+        group['team_names'].append(row['team_name'])
+        if row['is_member']:
+            group['member_team_ids'].append(row['team_id'])
+    for group in schools.values():
+        group['team_name'] = ' + '.join(group['team_names'])
+    return list(schools.values())
 
 
 def assignment_for(school_id, user, cur=None):
@@ -61,18 +84,22 @@ def can_access(user, assessment, edit=False, cur=None):
         return True
     if assessment.get('status') == 'draft':
         assignment = assignment_for(assessment['school_id'], user, cur=cur)
-        return bool(assignment and (not assessment.get('period_locked')
-                    or assignment['team_id'] == assessment.get('monev_team_id')))
+        if not assignment:
+            return False
+        if not assessment.get('period_locked'):
+            return True
+        original_teams = assessment.get('team_ids_snapshot') or [assessment.get('monev_team_id')]
+        return bool(set(assignment['member_team_ids']) & set(original_teams))
     if edit:
         return False
     return any(m.get('id') == user['id'] for m in assessment.get('team_members_snapshot', []))
 
 
-def member_snapshot(cur, team_id):
+def member_snapshot(cur, team_ids):
     cur.execute("""SELECT id, full_name AS name FROM dashboard_users
-        WHERE id IN (SELECT leader_id FROM monev_bos_teams WHERE id = %s
-                     UNION SELECT staff_id FROM monev_bos_team_members WHERE team_id = %s)
-        ORDER BY id""", (team_id, team_id))
+        WHERE id IN (SELECT leader_id FROM monev_bos_teams WHERE id = ANY(%s)
+                     UNION SELECT staff_id FROM monev_bos_team_members WHERE team_id = ANY(%s))
+        ORDER BY id""", (team_ids, team_ids))
     return [dict(row) for row in cur.fetchall()]
 
 
@@ -111,7 +138,8 @@ def list_reopened_drafts(user):
         where.append("""EXISTS (
             SELECT 1 FROM effective e
             WHERE e.school_id = a.school_id
-              AND e.team_id = a.monev_team_id
+              AND (e.team_id = ANY(a.team_ids_snapshot)
+                   OR (cardinality(a.team_ids_snapshot) = 0 AND e.team_id = a.monev_team_id))
               AND e.enabled = TRUE
               AND """ + MEMBERSHIP + """
         )""")
