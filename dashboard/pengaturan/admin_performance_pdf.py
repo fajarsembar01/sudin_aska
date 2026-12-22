@@ -508,23 +508,12 @@ def _draw_attendance_page(personal, *, period_label, generated_at, page_number):
                 photo = ImageOps.contain(photo, (cell_width - 36, cell_height - 222), Image.Resampling.LANCZOS)
             except (OSError, ValueError):
                 photo = None
-        caption = ("FOTO DUMMY - foto asli tidak tersedia di lingkungan ini" if entry.get("photo_is_dummy") and photo
-                   else "Foto dokumentasi rapat" if photo else "Foto dokumentasi rapat belum tersedia.")
-        draw.text((x, cy + 182), caption, font=_font(12, bold=bool(entry.get("photo_is_dummy"))),
-                  fill=PRIMARY if entry.get("photo_is_dummy") else MUTED)
+        caption = "Foto dokumentasi rapat" if photo else "Foto dokumentasi rapat belum tersedia."
+        draw.text((x, cy + 182), caption, font=_font(12), fill=MUTED)
         if photo:
             image_top = cy + 210 + (cell_height - 222 - photo.height) // 2
             image_left = left + (cell_width - photo.width) // 2
             page.paste(photo, (image_left, image_top))
-            if entry.get("photo_is_dummy"):
-                label = "FOTO DUMMY"
-                label_font = _font(22, bold=True)
-                label_width = draw.textbbox((0, 0), label, font=label_font)[2]
-                draw.rounded_rectangle((image_left + 12, image_top + 12,
-                                        image_left + label_width + 40, image_top + 52),
-                                       radius=8, fill=(255, 255, 255))
-                draw.text((image_left + 26, image_top + 18), label,
-                          font=label_font, fill=PRIMARY)
     if not entries:
         draw.text((MARGIN, top + 20), "Belum ada absensi rapat sesuai periode dan filter laporan.", font=_font(16), fill=MUTED)
     _draw_footer(draw, "Maksimal 4 absensi terakhir. Foto ditampilkan utuh; ukuran menyesuaikan jumlah absensi.")
