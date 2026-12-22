@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      profile_fix_recover:
+        description: Pulihkan dashboard dengan menonaktifkan schema init saat startup
+        required: false
+        default: false
+        type: boolean
       sync_github_performance:
         description: Sinkronkan ulang atribusi Coding Update setelah deploy
         required: false
@@ -66,7 +71,7 @@ jobs:
                grep -E 'TIMEOUT|Traceback|Exception|Error|Booting|Started|Listening' || true"
 
       - name: 📦 Deploy perbaikan profil sekolah
-        if: ${{ inputs.profile_fix_only && !inputs.profile_fix_check_only }}
+        if: ${{ inputs.profile_fix_only && !inputs.profile_fix_check_only && !inputs.profile_fix_recover }}
         run: |
           rsync -avz \
             dashboard/portal/routes.py \
@@ -80,6 +85,23 @@ jobs:
              sudo systemctl restart aska-dashboard.service && \
              sudo systemctl is-active aska-dashboard.service && \
              sha256sum dashboard/portal/routes.py dashboard/portal/templates/portal/sekolah/rooms.html"
+
+      - name: 🛠️ Pulihkan dashboard setelah restart
+        if: ${{ inputs.profile_fix_only && inputs.profile_fix_recover }}
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
+             if ! grep -q '^ASKA_DASHBOARD_AUTO_INIT=' .env; then \
+               printf '\nASKA_DASHBOARD_AUTO_INIT=0\n' >> .env; \
+             fi && \
+             sudo systemctl restart aska-dashboard.service && \
+             sudo systemctl is-active aska-dashboard.service && \
+             curl --silent --show-error --fail --output /dev/null \
+               --write-out 'Static HTTP %{http_code}\\n' --max-time 15 \
+               http://127.0.0.1:8000/static/favicon.ico && \
+             curl --silent --show-error --fail --output /dev/null \
+               --write-out 'Login HTTP %{http_code}\\n' --max-time 15 \
+               http://127.0.0.1:8000/auth/login"
 
       - name: 📦 Sync kode runtime ke server
         if: ${{ !inputs.profile_fix_only }}
