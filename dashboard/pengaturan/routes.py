@@ -98,7 +98,6 @@ pengaturan_legacy_bp = Blueprint(
 MEETING_PHOTO_ROOT = (
     Path(__file__).resolve().parents[2] / "uploads" / "pengaturan" / "meeting"
 )
-MEETING_DUMMY_PHOTO = Path(__file__).resolve().parents[1] / "static" / "img" / "dummy_meeting_photo.jpg"
 MEETING_PHOTO_MAX_BYTES = 200 * 1024
 MEETING_PHOTO_MAX_DIMENSION = 1920
 
@@ -177,14 +176,12 @@ def _meeting_photo_path(relative_path: Optional[str]) -> Optional[Path]:
     return candidate
 
 
-def _performance_meeting_photo(relative_path: Optional[str]) -> tuple[Optional[Path], bool]:
-    """Use a visibly labeled sample when the original photo is unavailable locally."""
+def _performance_meeting_photo(relative_path: Optional[str]) -> Optional[Path]:
+    """Include meeting documentation only when the original photo is available."""
     photo = _meeting_photo_path(relative_path)
     if photo and photo.is_file():
-        return photo, False
-    if MEETING_DUMMY_PHOTO.is_file():
-        return MEETING_DUMMY_PHOTO, True
-    return None, False
+        return photo
+    return None
 
 
 @pengaturan_bp.route("/absensi-meeting/foto/<path:filename>")
@@ -850,9 +847,8 @@ def admin_performance_pdf() -> Response:
         filter_parts.append(f"Pencarian: {search}")
     for entry in personal.get("backup_attendance_rows") or []:
         if entry.get("feature_key") == "meeting_attendance":
-            photo, is_dummy = _performance_meeting_photo(entry.get("meeting_photo_path"))
+            photo = _performance_meeting_photo(entry.get("meeting_photo_path"))
             entry["photo_path"] = str(photo) if photo else None
-            entry["photo_is_dummy"] = is_dummy
     pdf = build_admin_performance_pdf(
         leaderboard=leaderboard,
         personal=personal,

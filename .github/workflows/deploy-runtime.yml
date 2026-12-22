@@ -74,6 +74,10 @@ jobs:
             dashboard/pengaturan/github_performance.py \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/pengaturan/github_performance.py
           rsync -avz --progress \
+            dashboard/pengaturan/routes.py \
+            dashboard/pengaturan/admin_performance_pdf.py \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/pengaturan/
+          rsync -avz --progress \
             dashboard/templates/admin_performance.html \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/templates/admin_performance.html
           rsync -avz --progress \

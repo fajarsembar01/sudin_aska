@@ -325,20 +325,18 @@ class AdminPerformanceEvidenceTests(unittest.TestCase):
 
 
 class MeetingPhotoActivityTests(unittest.TestCase):
-    def test_pdf_photo_falls_back_to_labeled_dummy_when_original_is_missing(self):
+    def test_pdf_omits_photo_when_original_is_missing(self):
         from PIL import Image, ImageDraw
         from dashboard.pengaturan import admin_performance_pdf as pdf
 
         original = routes.MEETING_PHOTO_ROOT / '12' / 'server-only.jpg'
         with patch.object(routes, '_meeting_photo_path', return_value=original):
-            photo, is_dummy = routes._performance_meeting_photo('12/server-only.jpg')
-        self.assertTrue(is_dummy)
-        self.assertEqual(photo, routes.MEETING_DUMMY_PHOTO)
-        self.assertTrue(photo.is_file())
+            photo = routes._performance_meeting_photo('12/server-only.jpg')
+        self.assertIsNone(photo)
 
         event = activity('meeting_attendance', 'MEETING_ATTENDANCE',
                          action='ATTEND', source='admin_meeting_attendance')
-        event.update(photo_path=str(photo), photo_is_dummy=True)
+        event.update(photo_path=None)
         labels = []
         original_text = ImageDraw.ImageDraw.text
         def capture(draw, xy, value, *args, **kwargs):
@@ -348,8 +346,8 @@ class MeetingPhotoActivityTests(unittest.TestCase):
             page = pdf._draw_attendance_page({'backup_attendance_rows': [event]},
                 period_label='Oktober', generated_at=event['created_at'], page_number=3)
         self.assertIsInstance(page, Image.Image)
-        self.assertIn('FOTO DUMMY', labels)
-        self.assertTrue(any('foto asli tidak tersedia' in label for label in labels))
+        self.assertNotIn('FOTO DUMMY', labels)
+        self.assertIn('Foto dokumentasi rapat belum tersedia.', labels)
 
     def test_pdf_photo_prefers_existing_original(self):
         import tempfile
@@ -358,9 +356,8 @@ class MeetingPhotoActivityTests(unittest.TestCase):
             original = Path(temporary) / 'meeting.jpg'
             original.write_bytes(b'photo')
             with patch.object(routes, '_meeting_photo_path', return_value=original):
-                photo, is_dummy = routes._performance_meeting_photo('12/meeting.jpg')
+                photo = routes._performance_meeting_photo('12/meeting.jpg')
             self.assertEqual(photo, original)
-            self.assertFalse(is_dummy)
 
     def setUp(self):
         self.app = Flask(__name__)
