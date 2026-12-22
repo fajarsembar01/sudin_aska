@@ -57,7 +57,10 @@ jobs:
                   WHERE repository = %s AND commit_sha = ANY(%s)""", (repository, list(expected)))
               owners = {row["commit_sha"]: row["github_username"] for row in cur.fetchall()}
           print(f"GitHub non-merge total={len(expected)}, cache total={len(owners)}")
-          for sha in sorted(expected):
-              if owners.get(sha, "").lower() != username:
-                  print(f"Atribusi lain atau hilang: {sha} owner={owners.get(sha, '<tidak ada>')}")
+          reassigned = [sha for sha in expected if owners.get(sha, "").lower() != username]
+          with get_cursor(commit=True) as cur:
+              cur.execute("""UPDATE github_admin_commits SET github_username = %s
+                  WHERE repository = %s AND commit_sha = ANY(%s)""",
+                  (username, repository, reassigned))
+          print(f"Atribusi diperbaiki={len(reassigned)}, Triwulan 4 sesudah={quarter_count()}")
           PY

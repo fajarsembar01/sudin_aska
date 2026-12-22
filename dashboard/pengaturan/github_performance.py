@@ -326,6 +326,7 @@ def fetch_pull_request_commits(
                     "committed_at": author["date"],
                     "commit_url": item.get("html_url"),
                     "commit_message": commit.get("message"),
+                    "github_author": (item.get("author") or {}).get("login"),
                 }
             )
         if len(payload) < 100:
@@ -406,22 +407,29 @@ def _assign_pull_request_commits(
     *,
     merge_commit_sha: Optional[str] = None,
 ) -> int:
-    """Make the PR opener the sole owner of every commit in the PR."""
+    """Credit a mapped commit author, otherwise the PR opener."""
     assigned = 0
     with get_cursor(commit=True) as cur:
+        cur.execute(
+            "SELECT LOWER(github_username) AS username FROM dashboard_users "
+            "WHERE github_username IS NOT NULL AND github_username <> ''"
+        )
+        mapped_authors = {row["username"] for row in cur.fetchall()}
         if merge_commit_sha:
             cur.execute(
                 "DELETE FROM github_admin_commits WHERE repository = %s AND commit_sha = %s",
                 (repository, merge_commit_sha),
             )
         for row in rows:
+            author = (row.get("github_author") or "").lower()
+            owner = author if author in mapped_authors else username
             cur.execute(
                 """
                 DELETE FROM github_admin_commits
                 WHERE repository = %s AND commit_sha = %s
                   AND LOWER(github_username) <> LOWER(%s)
                 """,
-                (repository, row["sha"], username),
+                (repository, row["sha"], owner),
             )
             cur.execute(
                 """
@@ -432,7 +440,7 @@ def _assign_pull_request_commits(
                 ON CONFLICT (repository, github_username, commit_sha) DO NOTHING
                 """,
                 (
-                    repository, username, row["sha"], row["committed_at"],
+                    repository, owner, row["sha"], row["committed_at"],
                     row.get("commit_url"), row.get("commit_message"),
                 ),
             )
@@ -498,9 +506,8 @@ def sync_admin_commits(
                 author_identity=identity,
             ):
                 inserted += _save_commit_batch(repository, username, batch)
-        # PR attribution takes precedence over Git commit metadata. This also
-        # repairs historical rows that were previously credited to the commit
-        # author or to the maintainer who merged the PR.
+        # A mapped commit author takes precedence; the PR opener receives
+        # commits whose author is not linked to a dashboard admin.
         for pull_request in fetch_merged_pull_requests(
             repository, username, since=last_sync
         ):
