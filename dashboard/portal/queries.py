@@ -572,7 +572,7 @@ def get_assessment_by_id(assessment_id: int) -> Optional[Dict[str, Any]]:
         SELECT 
             a.id, a.school_id, a.staff_id, a.assessment_date,
             a.assessment_mode, a.monev_team_id, a.team_name_snapshot,
-            a.team_members_snapshot, a.submitted_by, a.period_locked,
+            a.team_members_snapshot, a.team_ids_snapshot, a.submitted_by, a.period_locked,
             a.status, a.total_score, a.notes, a.submitted_at,
             a.created_at, a.updated_at,
             a.period_id, a.score_scale_max,
@@ -1590,7 +1590,7 @@ def submit_assessment(
             SELECT
                 COALESCE(score_scale_max, %s) AS score_scale_max,
                 staff_id, status, school_id, assessment_mode, period_id, period_locked, monev_team_id,
-                team_members_snapshot
+                team_members_snapshot, team_ids_snapshot
             FROM portal_assessments
             WHERE id = %s FOR UPDATE
             """,
@@ -1621,10 +1621,12 @@ def submit_assessment(
                 assignment = team.assignment_for(assessment["school_id"], actor or {}, cur=cur)
                 if not actor or not assignment:
                     raise PermissionError("Penugasan tim sudah berubah. Anda tidak dapat mengirim penilaian ini.")
-                members = team.member_snapshot(cur, assignment["team_id"])
+                members = team.member_snapshot(cur, assignment["team_ids"])
                 cur.execute("""UPDATE portal_assessments SET monev_team_id = %s,
-                    team_name_snapshot = %s, team_members_snapshot = %s::jsonb WHERE id = %s""",
-                    (assignment["team_id"], assignment["team_name"], json.dumps(members), assessment_id))
+                    team_name_snapshot = %s, team_members_snapshot = %s::jsonb,
+                    team_ids_snapshot = %s WHERE id = %s""",
+                    (assignment["team_id"], assignment["team_name"], json.dumps(members),
+                     assignment["team_ids"], assessment_id))
         elif actor and actor.get("role") != "admin" and actor.get("id") != assessment.get("staff_id"):
             raise PermissionError("Penilaian ini bukan milik Anda.")
         if expected_staff_id is not None:

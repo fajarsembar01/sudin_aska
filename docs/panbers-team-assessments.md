@@ -30,15 +30,23 @@ anggota dan sekolah yang sudah ditugaskan di Monev.
 
 - Tanpa pengaturan tambahan, sekolah otomatis tersedia. Hanya pengecualian yang
   dinonaktifkan perlu disimpan; mengaktifkan kembali mengembalikan perilaku otomatis.
-- Penugasan efektif dipilih per sekolah dari periode Monev **aktif** terbaru,
-  diurutkan berdasarkan tahun, triwulan, periode, lalu penugasan.
+- Penugasan efektif memakai semua tim pada periode Monev **aktif** terbaru per
+  sekolah, diurutkan berdasarkan tahun, triwulan, lalu ID periode. Tim dari
+  periode sebelumnya tidak mendapat akses melalui penugasan lama.
+- Jika sekolah ditugaskan ke dua tim pada periode tersebut, anggota kedua tim
+  memakai satu draft bersama. Daftar menampilkan satu kartu sekolah dengan nama
+  kedua tim. Pengguna yang tergabung pada kedua tim tidak mendapat kartu ganda.
 - Sekolah Monev dihubungkan ke sekolah Panberss melalui relasi akun sekolah
   (`dashboard_users.school_id`, atau `portal_schools.user_id`), bukan kesamaan nama.
 - Pekerjaan berjalan mengikuti perubahan anggota/penugasan. Hasil final menyimpan
-  salinan nama tim dan anggota; mantan anggota tetap dapat membaca hasil tersebut.
+  ID dan nama semua tim serta gabungan anggota tanpa duplikat; mantan anggota
+  tetap dapat membaca hasil tersebut. Kontribusi tetap dihitung per pelaku.
 - Kontribusi pengisian dan pengiriman dicatat berdasarkan akun pelaku. Pengunggah
   foto menggunakan akun sebenarnya, bukan selalu pembuat draft.
 - Hasil yang dibuka ulang tetap memakai periode dan identitas tim final asal.
+  Anggota aktif dari salah satu tim asal boleh mengedit; tim yang baru ditambahkan
+  setelah final tidak mendapat akses untuk mengedit hasil lama. Hasil lama sebelum
+  fitur kolaborasi tetap mengacu pada satu tim yang tercatat saat final.
   Reopen ditahan jika sekolah masih mempunyai draft tim lain. Penghapusan draft
   bersama hanya untuk admin.
 
@@ -79,6 +87,26 @@ yang masih tersimpan, bukan arsip audit penghapusan yang permanen.
 Migrasi: `dashboard/migrations/061_panbers_team_assessments.sql` (idempoten), juga
 tercakup pada inisialisasi schema aplikasi. Migrasi
 `062_auto_panbers_monev_assignments.sql` menetapkan default otomatis aktif.
+Migrasi `066_panbers_multi_team_snapshot.sql` menambahkan salinan ID tim
+kolaborasi tanpa mengubah hasil final lama.
+
+### Deployment kolaborasi antar tim
+
+Setelah mendapat persetujuan deploy, salin versi terbaru
+`dashboard/portal/team_assessments.py`, `dashboard/portal/queries.py`,
+`dashboard/migrations/066_panbers_multi_team_snapshot.sql`, dan
+`scripts/run_panbers_multi_team_migration.py` ke server. Terapkan juga penambahan
+kolom `team_ids_snapshot` pada `dashboard/schema.py`, dengan mempertahankan
+perubahan server lain. Jalankan migrasi sebelum restart dashboard:
+
+```sh
+./venv/bin/python scripts/run_panbers_multi_team_migration.py
+```
+
+Migrasi berjalan dalam satu transaksi dan boleh dijalankan ulang. Jika tidak
+memperoleh lock dalam 10 detik, migrasi gagal tanpa perubahan. Deploy mensyaratkan
+database Monev sudah mendukung beberapa tim (migrasi 065). Tidak perlu mengubah
+hasil final lama atau membuat ulang draft yang sedang diisi.
 
 ```sh
 PANBERS_TEAM_DB_TEST=1 venv/bin/python -m unittest dashboard.tests.test_panbers_team

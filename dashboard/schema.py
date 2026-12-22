@@ -1656,6 +1656,7 @@ ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS assessment_mode TEXT NOT
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS monev_team_id INTEGER;
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS team_name_snapshot TEXT;
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS team_members_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS team_ids_snapshot INTEGER[] NOT NULL DEFAULT '{}';
 ALTER TABLE portal_assessments ADD COLUMN IF NOT EXISTS submitted_by INTEGER REFERENCES dashboard_users(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_portal_assessments_mode ON portal_assessments (assessment_mode, status, period_id);
 CREATE TABLE IF NOT EXISTS portal_team_assessment_settings (
@@ -2875,10 +2876,7 @@ def ensure_monev_bos_schema() -> None:
         _MONEV_BOS_TEAMS_SQL,
         _MONEV_BOS_TEAM_MEMBERS_SQL,
         _MONEV_BOS_ASSIGNMENTS_SQL,
-        "ALTER TABLE monev_bos_assignments DROP CONSTRAINT IF EXISTS monev_bos_assignments_school_id_period_id_uniq;",
-        "ALTER TABLE monev_bos_assignments DROP INDEX IF EXISTS idx_monev_bos_assignments_school_period;",
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_monev_bos_assignments_team_school_period ON monev_bos_assignments (team_id, school_id, period_id);",
-        "CREATE INDEX IF NOT EXISTS idx_monev_bos_assignments_school_period ON monev_bos_assignments (school_id, period_id);",
+        (Path(__file__).parent / 'migrations' / '065_monev_multi_team_assignments.sql').read_text(),
         _MONEV_BOS_REPORTS_SQL,
         _MONEV_BOS_REPORTS_INDEX_SQL,
         (Path(__file__).parent / 'migrations' / '064_monev_report_activity_counts.sql').read_text(),
