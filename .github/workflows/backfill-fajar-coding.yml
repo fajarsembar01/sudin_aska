@@ -1,0 +1,69 @@
+name: Backfill Fajar Mac coding history
+
+on:
+  workflow_dispatch:
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          cat >> ~/.ssh/config <<EOF
+          Host ${SERVER_HOST}
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+            IdentityFile ~/.ssh/id_ed25519
+          EOF
+
+      - name: Map Mac author email and resync Fajar
+        env:
+          SYNC_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && GITHUB_SYNC_WAIT_FOR_RATE_LIMIT=1 GITHUB_TOKEN='$SYNC_GITHUB_TOKEN' ./venv/bin/python -" <<'PY'
+          from dashboard.db_access import get_cursor
+          from dashboard.pengaturan.github_performance import (
+              DEFAULT_REPOSITORY,
+              hydrate_commit_line_stats,
+              sync_admin_commits,
+          )
+
+          username = "fajarsembar01"
+          mac_email = "ainunfajar@ainuns-MacBook-Pro.local"
+          with get_cursor(commit=True) as cur:
+              cur.execute("""
+                  UPDATE dashboard_users
+                  SET github_author_email = CASE
+                      WHEN %s = ANY(string_to_array(LOWER(COALESCE(github_author_email, '')), ','))
+                          THEN github_author_email
+                      ELSE CONCAT_WS(',', NULLIF(github_author_email, ''), %s)
+                  END
+                  WHERE role = 'admin' AND LOWER(github_username) = %s
+                  RETURNING id, github_author_email
+              """, (mac_email.lower(), mac_email.lower(), username))
+              account = cur.fetchone()
+              if not account:
+                  raise RuntimeError("Admin GitHub fajarsembar01 tidak ditemukan.")
+
+          result = sync_admin_commits(
+              DEFAULT_REPOSITORY, username, synced_by=account["id"],
+              author_email=account["github_author_email"],
+          )
+          stats = hydrate_commit_line_stats(
+              DEFAULT_REPOSITORY, username, start=None, end=None
+          )
+          with get_cursor() as cur:
+              cur.execute("""
+                  SELECT COUNT(*) AS total FROM github_admin_commits
+                  WHERE repository = %s AND LOWER(github_username) = %s
+              """, (DEFAULT_REPOSITORY, username))
+              total = cur.fetchone()["total"]
+          print(f"fajarsembar01: {result['inserted']} commit baru; {total} total; {stats['updated']} statistik baris diperbarui")
+          PY
