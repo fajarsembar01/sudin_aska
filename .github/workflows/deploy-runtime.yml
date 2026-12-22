@@ -3,6 +3,16 @@ name: 🚀 Deploy Runtime ASKA
 on:
   workflow_dispatch:
     inputs:
+      profile_fix_only:
+        description: Deploy hanya perbaikan simpan profil sekolah
+        required: false
+        default: false
+        type: boolean
+      profile_fix_check_only:
+        description: Cek checksum server tanpa deploy profil
+        required: false
+        default: false
+        type: boolean
       sync_github_performance:
         description: Sinkronkan ulang atribusi Coding Update setelah deploy
         required: false
@@ -37,7 +47,32 @@ jobs:
             IdentityFile ~/.ssh/id_ed25519
           EOF
 
+      - name: 🔎 Cek file profil sekolah di server
+        if: ${{ inputs.profile_fix_only }}
+        run: |
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
+             sha256sum dashboard/portal/routes.py dashboard/portal/templates/portal/sekolah/rooms.html && \
+             systemctl is-active aska-dashboard.service"
+
+      - name: 📦 Deploy perbaikan profil sekolah
+        if: ${{ inputs.profile_fix_only && !inputs.profile_fix_check_only }}
+        run: |
+          rsync -avz \
+            dashboard/portal/routes.py \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/portal/routes.py
+          rsync -avz \
+            dashboard/portal/templates/portal/sekolah/rooms.html \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/portal/templates/portal/sekolah/rooms.html
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
+             ./venv/bin/python -m py_compile dashboard/portal/routes.py && \
+             sudo systemctl restart aska-dashboard.service && \
+             sudo systemctl is-active aska-dashboard.service && \
+             sha256sum dashboard/portal/routes.py dashboard/portal/templates/portal/sekolah/rooms.html"
+
       - name: 📦 Sync kode runtime ke server
+        if: ${{ !inputs.profile_fix_only }}
         run: |
           rsync -avz --progress \
             ai_core.py \
@@ -93,6 +128,7 @@ jobs:
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.SERVER_PROJECT_PATH }}/dashboard/schema.py
 
       - name: 🔄 Reload ASKA di server
+        if: ${{ !inputs.profile_fix_only }}
         run: |
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
@@ -100,12 +136,14 @@ jobs:
              (sudo systemctl restart aska 2>/dev/null || pm2 restart aska 2>/dev/null || echo '⚠️ Restart manual diperlukan')"
 
       - name: 🗃️ Perbarui schema layanan
+        if: ${{ !inputs.profile_fix_only }}
         run: |
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
              ./venv/bin/python -c 'from dashboard.layanan.queries import ensure_schema; ensure_schema()'"
 
       - name: 🔄 Restart dashboard
+        if: ${{ !inputs.profile_fix_only }}
         run: |
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             "cd ${{ secrets.SERVER_PROJECT_PATH }} && \
