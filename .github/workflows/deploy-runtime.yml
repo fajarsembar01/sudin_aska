@@ -130,7 +130,7 @@ jobs:
           SYNC_GITHUB_TOKEN: ${{ github.token }}
         run: |
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
-            "cd ${{ secrets.SERVER_PROJECT_PATH }} && GITHUB_TOKEN='$SYNC_GITHUB_TOKEN' ./venv/bin/python -" <<'PY'
+            "cd ${{ secrets.SERVER_PROJECT_PATH }} && GITHUB_SYNC_WAIT_FOR_RATE_LIMIT=1 GITHUB_TOKEN='$SYNC_GITHUB_TOKEN' ./venv/bin/python -" <<'PY'
           from dashboard.pengaturan.github_performance import (
               hydrate_commit_line_stats,
               list_admin_github_accounts,
@@ -138,10 +138,14 @@ jobs:
           )
 
           repository = "fajarsembar01/sudin_aska"
+          all_admins = list_admin_github_accounts()
           accounts = [
-              account for account in list_admin_github_accounts()
+              account for account in all_admins
               if account.get("github_username")
           ]
+          print(f"Admin: {len(all_admins)}; terhubung ke GitHub: {len(accounts)}")
+          if not accounts:
+              raise SystemExit("Tidak ada admin dengan username GitHub terpetakan.")
           actor_id = next(
               (
                   int(account["id"])

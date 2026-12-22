@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
@@ -37,6 +38,27 @@ class GitHubRateLimitError(RuntimeError):
 
 class GitHubAuthenticationError(RuntimeError):
     """The shared token is invalid; retrying another account cannot help."""
+
+
+def _respect_github_budget(headers: Any) -> None:
+    """Reserve requests for other callers, optionally waiting in a batch job."""
+    try:
+        remaining = int(headers.get("X-RateLimit-Remaining", ""))
+        reset_at = int(headers.get("X-RateLimit-Reset", ""))
+    except (AttributeError, TypeError, ValueError):
+        return
+    resource = headers.get("X-RateLimit-Resource", "core")
+    reserve = 3 if resource == "search" else 50
+    if remaining > reserve:
+        return
+    delay = max(1, reset_at - int(time.time()) + 2)
+    if os.getenv("GITHUB_SYNC_WAIT_FOR_RATE_LIMIT") == "1":
+        time.sleep(delay)
+        return
+    reset_text = datetime.fromtimestamp(reset_at, _JAKARTA_TZ)
+    raise GitHubRateLimitError(
+        f"Sisa kuota API GitHub dijaga agar tidak habis. Coba kembali setelah {reset_text:%d/%m/%Y %H:%M:%S} WIB."
+    )
 
 
 def _github_http_error(exc: HTTPError) -> RuntimeError:
@@ -193,6 +215,7 @@ def _request_commit_page(
     try:
         with urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
+            _respect_github_budget(response.headers)
     except HTTPError as exc:
         if exc.code == 409:
             return []
@@ -222,7 +245,9 @@ def _request_github_json(
         request.add_header("Authorization", f"Bearer {token}")
     try:
         with urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            payload = json.loads(response.read().decode("utf-8"))
+            _respect_github_budget(response.headers)
+            return payload
     except HTTPError as exc:
         raise _github_http_error(exc) from exc
     except (URLError, TimeoutError) as exc:
@@ -230,7 +255,8 @@ def _request_github_json(
 
 
 def fetch_merged_pull_requests(
-    repository: str, username: str, *, timeout: int = 12
+    repository: str, username: str, *, since: Optional[datetime] = None,
+    timeout: int = 12
 ):
     """Yield merged pull requests opened by ``username``.
 
@@ -239,11 +265,17 @@ def fetch_merged_pull_requests(
     """
     repository = normalize_repository(repository)
     username = normalize_username(username)
+    search = f"repo:{repository} is:pr is:merged author:{username}"
+    if since:
+        # Allow for search indexing delays while avoiding a full PR scan on
+        # every incremental sync. Assignment is idempotent for existing rows.
+        overlap_start = since.astimezone(timezone.utc) - timedelta(days=2)
+        search += f" merged:>={overlap_start:%Y-%m-%d}"
     for page in range(1, 11):
         payload = _request_github_json(
             "https://api.github.com/search/issues",
             params={
-                "q": f"repo:{repository} is:pr is:merged author:{username}",
+                "q": search,
                 "sort": "updated",
                 "order": "desc",
                 "per_page": 100,
@@ -469,7 +501,9 @@ def sync_admin_commits(
         # PR attribution takes precedence over Git commit metadata. This also
         # repairs historical rows that were previously credited to the commit
         # author or to the maintainer who merged the PR.
-        for pull_request in fetch_merged_pull_requests(repository, username):
+        for pull_request in fetch_merged_pull_requests(
+            repository, username, since=last_sync
+        ):
             pull_commits = fetch_pull_request_commits(
                 repository, int(pull_request["number"])
             )

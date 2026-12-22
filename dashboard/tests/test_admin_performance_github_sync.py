@@ -1,6 +1,7 @@
 import io
 import json
 import unittest
+from datetime import datetime, timezone
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
@@ -137,6 +138,21 @@ class GitHubHttpErrorTests(unittest.TestCase):
                 github.sync_admin_commits('owner/repo', 'one', synced_by=99)
         self.assertIsNone(save.call_args.kwargs['synced_at'])
         self.assertEqual(save.call_args.kwargs['error'], 'Limit')
+
+    def test_incremental_pr_search_only_requests_recent_merges(self):
+        checkpoint = datetime(2026, 12, 22, 1, 0, tzinfo=timezone.utc)
+        with patch.object(github, '_request_github_json', return_value={'items': []}) as request:
+            self.assertEqual(list(github.fetch_merged_pull_requests(
+                'owner/repo', 'one', since=checkpoint)), [])
+        self.assertIn('merged:>=2026-12-20', request.call_args.kwargs['params']['q'])
+
+    def test_api_budget_is_reserved_without_using_last_requests(self):
+        headers = {'X-RateLimit-Remaining': '3',
+                   'X-RateLimit-Resource': 'search',
+                   'X-RateLimit-Reset': '1797951900'}
+        with patch.dict('os.environ', {}, clear=True):
+            with self.assertRaises(github.GitHubRateLimitError):
+                github._respect_github_budget(headers)
 
 
 if __name__ == '__main__':
