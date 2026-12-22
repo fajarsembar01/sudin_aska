@@ -472,48 +472,65 @@ def _draw_attendance_page(personal, *, period_label, generated_at, page_number):
     entries = sorted(all_entries, key=lambda entry: entry["created_at"].timestamp() if entry.get("created_at") else 0, reverse=True)[:4]
     draw.text((MARGIN, y), f"Menampilkan {len(entries)} dari {len(all_entries)} absensi terbaru sesuai filter. Semua waktu dalam WIB.", font=_font(14), fill=MUTED)
     top, gap = y + 45, 20
-    width, available = PAGE_WIDTH - 2 * MARGIN, PAGE_HEIGHT - 100 - (y + 45)
-    rows = 1 if len(entries) <= 1 else 2
-    cell_height = (available - gap * (rows - 1)) // rows
+    width, available = PAGE_WIDTH - 2 * MARGIN, PAGE_HEIGHT - 100 - top
+    items = []
     for index, entry in enumerate(entries):
-        # One fills the page; two stack; three use a wide first row; four use 2x2.
-        columns = 2 if len(entries) == 4 or (len(entries) == 3 and index > 0) else 1
-        row = index // 2 if len(entries) == 4 else (1 if len(entries) == 3 and index > 0 else index)
-        column = index % 2 if len(entries) == 4 else (index - 1 if len(entries) == 3 and index > 0 else 0)
-        cell_width = (width - gap * (columns - 1)) // columns
-        left = MARGIN + column * (cell_width + gap)
-        cy = top + row * (cell_height + gap)
-        draw.rounded_rectangle((left, cy, left + cell_width, cy + cell_height), radius=12, fill=LIGHT, outline=BORDER, width=2)
-        x = left + 18
-        creation = entry.get("creation_activity")
-        points = entry.get("points", 5) + (creation.get("points", 1) if creation else 0)
-        draw.text((x, cy + 14), f"Absensi {index + 1}", font=_font(18, bold=True), fill=PRIMARY)
-        draw.text((left + cell_width - 18, cy + 16), f"{points} poin", font=_font(16, bold=True), fill=PRIMARY, anchor="ra")
-        draw.text((x, cy + 48), _fit(draw, entry.get("target_name"), _font(17, bold=True), cell_width - 36), font=_font(17, bold=True), fill=INK)
-        draw.text((x, cy + 78), f"Waktu rapat: {_date_label(to_jakarta(entry.get('created_at')))} WIB", font=_font(13), fill=INK)
-        try:
-            metadata = json.loads(entry.get("detail_text") or "{}")
-        except (ValueError, TypeError):
-            metadata = {}
-        status = {"present": "Hadir", "late": "Terlambat"}.get(metadata.get("attendance_status"), "Hadir")
-        draw.text((x, cy + 104), f"Status: {status} ({entry.get('points', 5)} poin)", font=_font(13), fill=INK)
-        draw.text((x, cy + 130), f"Absensi dicatat: {_date_label(to_jakarta(entry.get('attendance_recorded_at')))} WIB", font=_font(13), fill=INK)
-        if creation:
-            draw.text((x, cy + 156), f"Pembuat meeting: {_date_label(to_jakarta(creation.get('created_at')))} WIB ({creation.get('points', 1)} poin)", font=_font(13), fill=INK)
         photo = None
         if entry.get("photo_path"):
             try:
                 with Image.open(entry["photo_path"]) as original:
                     photo = ImageOps.exif_transpose(original).convert("RGB")
-                photo = ImageOps.contain(photo, (cell_width - 36, cell_height - 222), Image.Resampling.LANCZOS)
             except (OSError, ValueError):
-                photo = None
-        caption = "Foto dokumentasi rapat" if photo else "Foto dokumentasi rapat belum tersedia."
-        draw.text((x, cy + 182), caption, font=_font(12), fill=MUTED)
-        if photo:
-            image_top = cy + 210 + (cell_height - 222 - photo.height) // 2
-            image_left = left + (cell_width - photo.width) // 2
-            page.paste(photo, (image_left, image_top))
+                pass
+        items.append((index, entry, photo))
+
+    # Place each text-only attendance in a compact row. Consecutive photos can
+    # share a row; their available height is divided among photo rows only.
+    rows = []
+    for item in items:
+        if item[2] is not None and rows and len(rows[-1]) == 1 and rows[-1][0][2] is not None:
+            rows[-1].append(item)
+        else:
+            rows.append([item])
+    plain_rows = sum(row[0][2] is None for row in rows)
+    photo_rows = len(rows) - plain_rows
+    photo_cap = (available - gap * max(0, len(rows) - 1) - 210 * plain_rows) // photo_rows if photo_rows else 0
+    cy = top
+    for row_items in rows:
+        columns = len(row_items)
+        cell_width = (width - gap * (columns - 1)) // columns
+        photos = [
+            ImageOps.contain(photo, (cell_width - 36, max(1, photo_cap - 222)), Image.Resampling.LANCZOS)
+            if photo is not None else None
+            for _index, _entry, photo in row_items
+        ]
+        cell_height = max([210, *(222 + photo.height for photo in photos if photo is not None)])
+        for column, ((index, entry, _original), photo) in enumerate(zip(row_items, photos)):
+            left = MARGIN + column * (cell_width + gap)
+            draw.rounded_rectangle((left, cy, left + cell_width, cy + cell_height), radius=12, fill=LIGHT, outline=BORDER, width=2)
+            x = left + 18
+            creation = entry.get("creation_activity")
+            points = entry.get("points", 5) + (creation.get("points", 1) if creation else 0)
+            draw.text((x, cy + 14), f"Absensi {index + 1}", font=_font(18, bold=True), fill=PRIMARY)
+            draw.text((left + cell_width - 18, cy + 16), f"{points} poin", font=_font(16, bold=True), fill=PRIMARY, anchor="ra")
+            draw.text((x, cy + 48), _fit(draw, entry.get("target_name"), _font(17, bold=True), cell_width - 36), font=_font(17, bold=True), fill=INK)
+            draw.text((x, cy + 78), f"Waktu rapat: {_date_label(to_jakarta(entry.get('created_at')))} WIB", font=_font(13), fill=INK)
+            try:
+                metadata = json.loads(entry.get("detail_text") or "{}")
+            except (ValueError, TypeError):
+                metadata = {}
+            status = {"present": "Hadir", "late": "Terlambat"}.get(metadata.get("attendance_status"), "Hadir")
+            draw.text((x, cy + 104), f"Status: {status} ({entry.get('points', 5)} poin)", font=_font(13), fill=INK)
+            draw.text((x, cy + 130), f"Absensi dicatat: {_date_label(to_jakarta(entry.get('attendance_recorded_at')))} WIB", font=_font(13), fill=INK)
+            if creation:
+                draw.text((x, cy + 156), f"Pembuat meeting: {_date_label(to_jakarta(creation.get('created_at')))} WIB ({creation.get('points', 1)} poin)", font=_font(13), fill=INK)
+            caption = "Foto dokumentasi rapat" if photo else "Foto dokumentasi rapat belum tersedia."
+            draw.text((x, cy + 182), caption, font=_font(12), fill=MUTED)
+            if photo:
+                image_top = cy + 210 + (cell_height - 222 - photo.height) // 2
+                image_left = left + (cell_width - photo.width) // 2
+                page.paste(photo, (image_left, image_top))
+        cy += cell_height + gap
     if not entries:
         draw.text((MARGIN, top + 20), "Belum ada absensi rapat sesuai periode dan filter laporan.", font=_font(16), fill=MUTED)
     _draw_footer(draw, "Maksimal 4 absensi terakhir. Foto ditampilkan utuh; ukuran menyesuaikan jumlah absensi.")

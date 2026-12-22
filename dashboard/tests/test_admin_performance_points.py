@@ -349,6 +349,37 @@ class MeetingPhotoActivityTests(unittest.TestCase):
         self.assertNotIn('FOTO DUMMY', labels)
         self.assertIn('Foto dokumentasi rapat belum tersedia.', labels)
 
+    def test_pdf_text_only_attendance_uses_compact_card(self):
+        import tempfile
+        from pathlib import Path
+        from PIL import Image, ImageDraw
+        from dashboard.pengaturan import admin_performance_pdf as pdf
+
+        with tempfile.TemporaryDirectory() as temporary:
+            photo_path = Path(temporary) / 'meeting.jpg'
+            Image.new('RGB', (800, 600), (20, 120, 180)).save(photo_path)
+            entries = [
+                activity('meeting_attendance', 'MEETING_ATTENDANCE', day=26),
+                activity('meeting_attendance', 'MEETING_ATTENDANCE', day=19),
+                activity('meeting_attendance', 'MEETING_ATTENDANCE', day=18),
+            ]
+            entries[1]['photo_path'] = str(photo_path)
+            entries[2]['photo_path'] = str(photo_path)
+            cards = []
+            original = ImageDraw.ImageDraw.rounded_rectangle
+            def capture(draw, xy, *args, **kwargs):
+                if kwargs.get('fill') == pdf.LIGHT and kwargs.get('outline') == pdf.BORDER:
+                    cards.append(tuple(xy))
+                return original(draw, xy, *args, **kwargs)
+            with patch.object(ImageDraw.ImageDraw, 'rounded_rectangle', capture):
+                pdf._draw_attendance_page({'backup_attendance_rows': entries},
+                    period_label='Oktober', generated_at=entries[0]['created_at'], page_number=3)
+        self.assertEqual(len(cards), 3)
+        self.assertEqual(cards[0][3] - cards[0][1], 210)
+        self.assertEqual(cards[1][1], cards[2][1])
+        self.assertGreater(cards[1][3] - cards[1][1], 210)
+        self.assertEqual(cards[1][1], cards[0][3] + 20)
+
     def test_pdf_photo_prefers_existing_original(self):
         import tempfile
         from pathlib import Path
