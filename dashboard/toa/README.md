@@ -4,6 +4,8 @@ Mini app ini memberi akun sekolah akses baca dan unduh ke hasil TOA milik NPSN-n
 
 Rekap menampilkan skor dan persentase (`skor / skor maksimum × 100`), dapat diurutkan lewat judul kolom, dan unduhan Excel memuat persentase yang sama. Navbar pada halaman mini app TOA hanya menampilkan **Hasil Nilai** dan **Buka TOA**; menu PANBERSS tetap ada pada halaman PANBERSS.
 
+Kartu ringkasan menampilkan jumlah siswa unik, jumlah pengerjaan selesai, rata-rata nilai, persentase tertinggi dan terendah, serta jumlah paket. Semua angka dan unduhan Excel mengikuti filter paket serta pencarian yang sedang aktif.
+
 Rincian memakai snapshot soal TOA. Stimulus yang diawali `<!--toa-rich-->` dirender sebagai HTML terbatas setelah sanitasi, mengikuti format editor TOA. Teks stimulus biasa tetap di-escape. Gambar, pilihan yang dipilih, kunci, dan pembahasan ditampilkan di panel terpisah.
 
 ## Data

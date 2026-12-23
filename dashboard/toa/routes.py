@@ -85,11 +85,21 @@ def archive():
         """, (npsn,))
         packages = [row[0] for row in cur.fetchall()]
         cur.execute("""
-            SELECT count(*) FROM dashboard_toa_results
+            SELECT COUNT(*) AS attempt_count,
+                   COUNT(DISTINCT COALESCE(NULLIF(BTRIM(student_identifier), ''), student_name)) AS student_count,
+                   COUNT(DISTINCT assessment_title) AS package_count,
+                   ROUND(AVG(score * 100 / NULLIF(max_score, 0)), 1) AS average_percentage,
+                   ROUND(AVG(score), 1) AS average_score,
+                   MIN(max_score) AS minimum_max_score,
+                   MAX(max_score) AS maximum_max_score,
+                   ROUND(MIN(score * 100 / NULLIF(max_score, 0)), 1) AS lowest_percentage,
+                   ROUND(MAX(score * 100 / NULLIF(max_score, 0)), 1) AS highest_percentage
+            FROM dashboard_toa_results
             WHERE school_npsn = %s AND (%s = '' OR assessment_title = %s)
               AND (%s = '' OR student_name ILIKE %s OR student_identifier ILIKE %s)
         """, (npsn, assessment, assessment, search, f"%{search}%", f"%{search}%"))
-        count = cur.fetchone()[0]
+        stats = dict(cur.fetchone())
+        count = stats["attempt_count"]
         cur.execute("""
             SELECT public_id, student_name, student_identifier, assessment_title,
                    score, max_score, submitted_at,
@@ -103,8 +113,17 @@ def archive():
         results = [dict(row) for row in cur.fetchall()]
     for row in results:
         row["percentage_label"] = f"{row['percentage']:g}" if row["percentage"] is not None else "—"
+    for key in ("average_percentage", "lowest_percentage", "highest_percentage"):
+        value = stats[key]
+        stats[key + "_label"] = f"{value:g}%" if value is not None else "—"
+    stats["average_score_label"] = (
+        f"{stats['average_score']:g} dari {stats['maximum_max_score']:g} poin"
+        if stats["average_score"] is not None
+        and stats["minimum_max_score"] == stats["maximum_max_score"]
+        else None
+    )
     return render_template("toa/archive.html", results=results,
-                           packages=packages, page=page, count=count,
+                           packages=packages, page=page, count=count, stats=stats,
                            search=search, assessment=assessment, npsn=npsn,
                            sort=sort, direction=direction)
 
@@ -138,6 +157,8 @@ def download():
         text = str(value) if value is not None else ""
         return "'" + text if text.startswith(("=", "+", "-", "@")) else text
     npsn = _school_npsn()
+    search = (request.args.get("q") or "").strip()[:100]
+    assessment = (request.args.get("paket") or "").strip()[:200]
     book = Workbook(write_only=True)
     sheet = book.create_sheet("Hasil TOA")
     sheet.append(["NPSN", "Paket", "Nama siswa", "Identitas siswa", "Nilai", "Nilai maksimum", "Persentase (%)", "Waktu selesai"])
@@ -146,9 +167,11 @@ def download():
             SELECT assessment_title, student_name, student_identifier,
                    score, max_score, submitted_at,
                    ROUND(score * 100 / NULLIF(max_score, 0), 1) AS percentage
-            FROM dashboard_toa_results WHERE school_npsn = %s
+            FROM dashboard_toa_results
+            WHERE school_npsn = %s AND (%s = '' OR assessment_title = %s)
+              AND (%s = '' OR student_name ILIKE %s OR student_identifier ILIKE %s)
             ORDER BY assessment_title, student_name
-        """, (npsn,))
+        """, (npsn, assessment, assessment, search, f"%{search}%", f"%{search}%"))
         for row in cur:
             sheet.append([safe_text(npsn), safe_text(row[0]), safe_text(row[1]),
                           safe_text(row[2]), float(row[3]) if row[3] is not None else None,
