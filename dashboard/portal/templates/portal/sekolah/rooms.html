@@ -1083,6 +1083,18 @@
 
     // Select all per active tab - works for all roles
     document.addEventListener('DOMContentLoaded', function () {
+        const requestedRoom = new URLSearchParams(location.search).get('room');
+        if (/^\d+$/.test(requestedRoom)) {
+            const room = document.querySelector(`input[type="checkbox"][name="room_ids"][value="${requestedRoom}"]`);
+            const pane = room?.closest('.tab-pane');
+            const tab = pane && document.querySelector(`[data-bs-target="#${pane.id}"]`);
+            if (tab) {
+                bootstrap.Tab.getOrCreateInstance(tab).show();
+                const row = room.closest('label');
+                row.classList.add('border-primary', 'bg-primary-subtle');
+                row.scrollIntoView({block: 'center'});
+            }
+        }
         const selectAllBtn = document.getElementById('selectAllBtn');
         const resetAllBtn = document.getElementById('resetAllBtn');
         const schoolSearchInput = document.getElementById('schoolSearchInput');

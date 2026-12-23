@@ -2,105 +2,274 @@
 {% set page_title = "Beranda Sekolah" %}
 
 {% block head_extra %}
-<style>
-    .service-card {
-        border: 1px solid var(--border-soft);
-        background: var(--bg-surface);
-        border-radius: 18px;
-        padding: 20px;
-        height: 100%;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .service-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
-    }
-
-    .service-icon {
-        width: 52px;
-        height: 52px;
-        border-radius: 14px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(13, 110, 253, 0.12);
-        color: #0d6efd;
-        font-size: 1.4rem;
-    }
-
-    .service-card .btn {
-        border-radius: 999px;
-        padding: 8px 18px;
-    }
-
-    .service-muted {
-        color: var(--text-muted);
-    }
-</style>
+<link rel="stylesheet" href="{{ url_for('portal.static', filename='school-home.css', v=11) }}">
 {% endblock %}
 
-{% block portal_content %}
-<section class="mb-4">
-    <div class="card portal-hero border-0 shadow-sm">
-        <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                <div>
-                    <h1 class="h3 fw-bold page-title mb-1">Pilih Layanan Sekolah</h1>
-                    {% if school %}
-                    <p class="page-subtitle mb-0">
-                        {{ school.name }} &bull; NPSN {{ school.npsn }}
-                        {% if school.kecamatan_name %}&bull; {{ school.kecamatan_name }}{% endif %}
-                    </p>
-                    {% else %}
-                    <p class="page-subtitle mb-0">Akun belum terhubung dengan data sekolah.</p>
-                    {% endif %}
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-primary-subtle text-primary">OSS Sekolah</span>
-                    <span class="badge bg-light text-muted">5 layanan</span>
-                </div>
-            </div>
+{% block portal_nav %}
+<nav class="navbar sticky-top school-nav" aria-label="Navigasi beranda">
+    <div class="container-fluid px-lg-4 flex-nowrap">
+        <a class="navbar-brand fw-bold" href="{{ url_for('portal.sekolah_home') }}" aria-label="Beranda ASKA Portal">
+            <img src="{{ url_for('static', filename='logo/logo.png') }}" alt="" width="36" height="36">
+            <span>ASKA Portal</span>
+        </a>
+        <button id="open-school-search" type="button" class="btn btn-outline-secondary btn-sm text-nowrap"
+                aria-label="Cari di portal sekolah" aria-haspopup="dialog" aria-controls="school-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <span class="d-none d-md-inline" aria-hidden="true">Cari <span class="d-none d-lg-inline-block search-hint">Kode QR Buku Tamu</span></span>
+            <kbd class="d-none d-lg-inline" aria-hidden="true">/</kbd>
+        </button>
+        <div class="d-flex align-items-center gap-3 school-actions">
+            {{ self.portal_account_controls() }}
         </div>
     </div>
-</section>
+</nav>
+{% endblock %}
 
-<section class="row g-3">
-    <div class="col-lg-6">
-        <div class="service-card d-flex flex-column">
-            <div class="d-flex align-items-start gap-3 mb-3">
-                <span class="service-icon"><i class="bi bi-journal-text"></i></span>
-                <div>
-                    <h2 class="h5 fw-bold mb-1">Buku Tamu</h2>
-                    <p class="service-muted mb-0">Input kunjungan tamu dan pantau status verifikasi kunjungan.</p>
-                </div>
-            </div>
-            <div class="mt-auto d-flex align-items-center justify-content-between">
-                <div class="text-muted small">Kelola transaksi tamu sekolah.</div>
-                <a class="btn btn-primary" href="{{ url_for('daftar_tamu.sekolah_guestbook') }}">
-                    Masuk
-                </a>
-            </div>
+{% macro icon(name) %}<i class="bi bi-{{ name }}" aria-hidden="true"></i>{% endmacro %}
+
+{% macro gallery(photos, panbers) %}
+<section class="gallery panel {{ 'panbers' if panbers else 'guests' }}">
+    <div class="heading">
+        <span class="symbol">{{ icon('building' if panbers else 'person-vcard') }}</span>
+        <div>
+            <h2>{{ 'PANBERSS' if panbers else 'Buku Tamu' }}</h2>
+            <p>{{ 'Nilai rata-rata per ruangan' if panbers else 'Kunjungan Sudin terbaru' }}</p>
         </div>
+        {% if panbers %}
+        <a href="{{ url_for('portal.sekolah_follow_ups') }}">Tindak lanjut {{ icon('arrow-up-right') }}</a>
+        {% else %}
+        <a href="{{ url_for('daftar_tamu.sekolah_riwayat', status='approved', guest_scope='sudin') }}">Riwayat {{ icon('arrow-up-right') }}</a>
+        {% endif %}
     </div>
-    <div class="col-lg-6">
-        <div class="service-card d-flex flex-column">
-            <div class="d-flex align-items-start gap-3 mb-3">
-                <span class="service-icon" style="background: rgba(25, 135, 84, 0.12); color: #198754;">
-                    <i class="bi bi-sliders"></i>
-                </span>
-                <div>
-                    <h2 class="h5 fw-bold mb-1">PANBERSS</h2>
-                    <p class="service-muted mb-0">Konfigurasi ruangan untuk pemantauan kebersihan dan sarana sekolah.</p>
-                </div>
-            </div>
-            <div class="mt-auto d-flex align-items-center justify-content-between">
-                <div class="text-muted small">Masuk ke konfigurasi PANBERSS.</div>
-                <a class="btn btn-success" href="{{ url_for('portal.sekolah_rooms') }}">
-                    Masuk
-                </a>
-            </div>
-        </div>
+    {% if photos %}
+    <div class="photos">
+        {% for photo in photos %}
+        {% set label = photo.room_name if panbers else photo.guest_name or 'Tamu Sudin' %}
+        <button class="photo" data-url="{{ photo.url }}">
+            <span class="unavailable">{{ icon('image') }} Foto tidak tersedia</span>
+            <img src="{{ photo.thumb }}" alt="" loading="lazy" decoding="async">
+            {% if panbers and photo.room_score_pct is not none %}
+            <span class="score" title="Rata-rata dari {{ photo.assessment_count }} penilaian final">
+                {{- photo.score_label -}}
+            </span>
+            {% endif %}
+            <span class="caption">
+                <strong>{{ label }}</strong>
+                <span>{{ photo.date_label }}</span>
+            </span>
+            {% if panbers %}
+            <span hidden class="detail">{{ photo.assessment_count ~ ' penilaian final' if photo.assessment_count else 'Belum ada nilai' }}</span>
+            {% endif %}
+        </button>
+        {% endfor %}
     </div>
+    {% else %}
+    <div class="empty">
+        {{ icon('images') }}
+        {% if photos is none %}Galeri belum bisa dimuat. Coba muat ulang halaman.
+        {% elif panbers %}Belum ada foto dari penilaian final.
+        {% else %}Belum ada foto kunjungan Sudin yang terverifikasi.
+        {% endif %}
+    </div>
+    {% endif %}
 </section>
+{% endmacro %}
+
+{% block portal_content %}
+<div class="school-home">
+    {% if school %}
+    <section class="profile" aria-label="Profil sekolah">
+        <div class="identity">
+            <div class="logo">
+                {{ icon('buildings') }}
+                {% if school.logo_url %}<img src="{{ school.logo_url }}" alt="Logo sekolah">{% endif %}
+            </div>
+            <div class="school">
+                <div class="metadata">
+                    {% if school.npsn %}<span>NPSN {{ school.npsn }}</span>{% endif %}
+                    {% if school.kecamatan_name %}<span>{{ icon('geo-alt') }} {{ school.kecamatan_name }}</span>{% endif %}
+                    <a href="{{ url_for('portal.sekolah_profile') }}">{{ icon('pencil') }} Edit profil</a>
+                </div>
+                <h1>{{ school.name }}</h1>
+            </div>
+            <dl>
+                <div>
+                    <dt>{{ icon('person-badge') }} Kepala sekolah</dt>
+                    <dd>{{ headmaster or 'Belum diisi' }}</dd>
+                </div>
+                <div>
+                    <dt>{{ icon('whatsapp') }} Operator sekolah</dt>
+                    <dd>{% if operator_wa %}<a target="_blank" rel="noopener" href="https://wa.me/{{ operator_wa }}">{{ operator_phone }}</a>
+                        {% else %}Belum diisi{% endif %}</dd>
+                </div>
+                <div class="guest-rating">
+                    <dt>Hospitality · Tamu umum</dt>
+                    <dd>
+                        <a href="{{ url_for('hospitality.guestbook_review_dashboard', review_status='completed') }}">
+                            {{ icon('star-fill') }}
+                            {% if guest_rating is none %}Rating tidak tersedia
+                            {% elif guest_rating.count %}<strong>{{ guest_rating.average }}</strong>
+                            <span>{{ guest_rating.count }} ulasan</span>
+                            {% else %}Belum ada ulasan{% endif %}
+                            {{ icon('arrow-up-right') }}
+                        </a>
+                    </dd>
+                </div>
+            </dl>
+        </div>
+        {% if guestbook_url %}
+        <div class="share">
+            <a id="guestbook" href="{{ guestbook_url }}" target="_blank" rel="noopener">
+                {{ icon('journal-text') }} Buka Buku Tamu {{ icon('arrow-up-right') }}
+            </a>
+            <div class="actions">
+                <button id="copy" aria-live="polite">{{ icon('copy') }} <span>Salin link</span></button>
+                <button data-dialog="qr">{{ icon('qr-code') }} Kode QR</button>
+            </div>
+            <input hidden readonly value="{{ guestbook_url }}" aria-label="Salin link Buku Tamu secara manual">
+        </div>
+        {% endif %}
+    </section>
+    <div class="galleries">
+        {{ gallery(rooms, true) }}
+        {{ gallery(visits, false) }}
+    </div>
+    {% endif %}
+
+    <section id="mini-app">
+        <h2>App</h2>
+        <div class="apps">
+            {% for card in cards %}
+            <a class="panel app" href="{{ card.href }}" title="{{ card.description }}"
+               {% if card.requires_headmaster %}data-dialog="headmaster"{% endif %}>
+                <span class="symbol"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span>
+                {{ card.title }}
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+
+
+{% macro close() %}
+<button class="square close" aria-label="Tutup" autofocus>{{ icon('x-lg') }}</button>
+{% endmacro %}
+{% if school %}
+{% set needs_profile = cards | selectattr('requires_headmaster', 'defined') | selectattr('requires_headmaster') | list %}
+<nav class="school-dock" aria-label="Akses cepat sekolah">
+    <a href="{{ url_for('daftar_tamu.sekolah_riwayat') }}">{{ icon('journal-text') }}Buku Tamu</a>
+    <a href="{{ url_for('laporan.sekolah_laporan_list') }}">{{ icon('file-earmark-text') }}Laporan</a>
+    <button type="button" class="dock-camera" data-dialog="camera-options" aria-haspopup="dialog" aria-controls="camera-options">
+        <span>{{ icon('camera-fill') }}</span>Kamera
+    </button>
+    <a href="{{ url_for('monev_bos.sekolah_dashboard') }}" {% if needs_profile %}data-dialog="headmaster"{% endif %}>
+        {{ icon('cash-coin') }}MONEV
+    </a>
+    <a href="#mini-app">{{ icon('grid') }}App</a>
+</nav>
+<dialog id="camera-options" aria-labelledby="camera-heading">
+    {{ close() }}
+    <h2 id="camera-heading">Pilih kamera</h2>
+    <a href="{{ url_for('daftar_tamu.sekolah_guestbook') }}" data-camera-start>
+        <span class="symbol">{{ icon('person-vcard') }}</span>
+        <span><strong>Buku Tamu</strong><small>Foto tamu untuk mencatat kunjungan</small></span>
+        {{ icon('chevron-right') }}
+    </a>
+    <a href="{{ url_for('monev_bos.sekolah_dashboard') }}" {% if needs_profile %}data-dialog="headmaster"{% else %}data-camera-start{% endif %}>
+        <span class="symbol">{{ icon('camera') }}</span>
+        <span><strong>Foto Live</strong><small>Dokumentasi kegiatan sekolah di MONEV</small></span>
+        {{ icon('chevron-right') }}
+    </a>
+    <p>{{ icon('geo-alt') }} Kamera dan lokasi diperlukan saat mengambil foto.</p>
+</dialog>
+{% endif %}
+<dialog id="school-search" aria-label="Cari di portal sekolah" data-url="{{ url_for('portal.school_search') }}"
+        {% if school %}data-owner="{{ search_session }}-{{ search_user_id }}-{{ school.id }}"{% endif %}
+        {% if qr_ready %}data-png="{{ url_for('daftar_tamu.sekolah_guestbook_qr', format='png') }}"
+        data-pdf="{{ url_for('daftar_tamu.sekolah_guestbook_qr', format='pdf') }}"{% endif %}>
+    <div class="search-field">
+        {{ icon('search') }}
+        <input type="search" aria-label="Kata kunci" placeholder="Cari atau tanya data sekolah…" autocomplete="off" maxlength="100" autofocus>
+        <button class="square close" aria-label="Tutup pencarian">{{ icon('x-lg') }}</button>
+    </div>
+    <div class="search-tools">
+        <select aria-label="Filter layanan">
+            <option value="">Semua layanan</option>
+            <option value="Menu">Halaman saja</option>
+            {% for service in ["PANBERSS", "Buku Tamu", "Hospitality", "Adiwiyata", "Laporan", "MONEV", "TOA"] %}
+            <option>{{ service }}</option>
+            {% endfor %}
+        </select>
+        <span role="status"></span>
+    </div>
+    <div class="search-body">
+        <div class="search-discover" hidden>
+            <button class="search-suggestion" type="button">
+                {{ icon('search') }} <span></span> {{ icon('arrow-up-right') }}
+            </button>
+            <div class="search-chips search-examples" aria-label="Contoh pencarian"></div>
+            <div class="search-personal" hidden>
+                <div class="search-personal-heading">
+                    <span>Pencarian di tab ini</span>
+                    <button type="button">Hapus riwayat</button>
+                </div>
+                <div class="search-chips search-history"></div>
+            </div>
+            <div class="search-frequent" hidden>
+                <div class="search-personal-heading">Sering dibuka</div>
+                <div class="search-chips"></div>
+            </div>
+        </div>
+        <section class="search-answer" aria-live="polite" hidden>
+            {{ icon('bar-chart-line') }}
+            <div>
+                <small></small><strong></strong><p></p>
+                <details hidden>
+                    <summary>Rincian per triwulan</summary>
+                    <div class="search-periods"></div>
+                </details>
+            </div>
+        </section>
+        <div class="search-results"></div>
+    </div>
+    <div class="search-footer">
+        <span>↑ ↓ Pilih · Enter Buka · Esc Tutup</span>
+        <button type="button" hidden>Hasil lainnya {{ icon('chevron-down') }}</button>
+    </div>
+</dialog>
+<dialog id="preview" aria-labelledby="photo-name">
+    {{ close() }}
+    <img alt="">
+    <h2 id="photo-name"></h2>
+    <p></p>
+</dialog>
+{% if guestbook_url %}
+<dialog id="qr" aria-labelledby="qr-title">
+    {{ close() }}
+    <h2 id="qr-title">Kode QR Buku Tamu</h2>
+    <p>{{ school.name }}</p>
+    {% if qr_ready %}
+    {% set png = url_for('daftar_tamu.sekolah_guestbook_qr', format='png') %}
+    <img src="{{ png }}" loading="lazy" alt="Kode QR untuk membuka Buku Tamu">
+    <a class="primary" href="{{ png }}">{{ icon('download') }} Unduh PNG</a>
+    <a class="secondary" href="{{ url_for('daftar_tamu.sekolah_public_web') }}">Kelola QR dan unduh PDF</a>
+    {% else %}
+    <form method="post" action="{{ url_for('daftar_tamu.sekolah_generate_guestbook_qr') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="primary">{{ icon('qr-code') }} Buat kode QR</button>
+    </form>
+    {% endif %}
+</dialog>
+{% endif %}
+<dialog id="headmaster" aria-labelledby="headmaster-title">
+    {{ close() }}
+    <h2 id="headmaster-title">Lengkapi profil sekolah</h2>
+    <p>Isi nama dan NIP kepala sekolah untuk mengakses MONEV BOS/BOP.</p>
+    <a class="primary" href="{{ url_for('portal.sekolah_profile') }}">Lengkapi profil</a>
+</dialog>
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="{{ url_for('portal.static', filename='school-home.js', v=3) }}"></script>
+<script src="{{ url_for('portal.static', filename='school-search.js', v=4) }}"></script>
 {% endblock %}

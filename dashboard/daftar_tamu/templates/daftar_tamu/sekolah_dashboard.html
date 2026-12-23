@@ -587,6 +587,7 @@
     }
 
     var cameraStream = null;
+    var cameraPending = false;
     var photoBlob = null;
     var sourcePhotoBlob = null;
     var photoRotationDeg = 0;
@@ -1605,6 +1606,7 @@
         cameraPreview.srcObject = stream;
         cameraPreview.classList.remove('d-none');
         photoResult.classList.add('d-none');
+        updateSubmitState();
         if (retakePhotoBtn) retakePhotoBtn.disabled = true;
         setRotationButtonsDisabled(true);
         if (typeof cameraPreview.play === 'function') {
@@ -1618,21 +1620,21 @@
             alert('Kamera live butuh HTTPS. Buka halaman via HTTPS atau localhost pada perangkat yang sama.');
             return;
         }
+        cameraPending = true;
         requestUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
             .then(applyCameraStream)
             .catch(function (err) {
                 if (err && (err.name === 'OverconstrainedError'
                     || err.name === 'ConstraintNotSatisfiedError'
                     || err.name === 'NotFoundError')) {
-                    requestUserMedia({ video: true, audio: false })
+                    return requestUserMedia({ video: true, audio: false })
                         .then(applyCameraStream)
                         .catch(function (fallbackErr) {
                             alert(resolveCameraErrorMessage(fallbackErr));
                         });
-                    return;
                 }
                 alert(resolveCameraErrorMessage(err));
-            });
+            }).finally(function () { cameraPending = false; });
     }
 
     function compressAndStore(canvas, quality) {
@@ -1790,6 +1792,13 @@
         });
     }
 
+    function openGuestCamera() {
+        if (cameraStream || cameraPending) return;
+        startCamera();
+        cameraPreview.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.addEventListener('aska:open-camera', openGuestCamera, {once: true});
     if (submitBtn) {
         submitBtn.addEventListener('click', function (e) {
             if (isPhotoRotationProcessing) {
@@ -1799,12 +1808,7 @@
             var hasPhoto = !!photoBlob;
             if (!cameraStream) {
                 e.preventDefault();
-                startCamera();
-                setTimeout(function () {
-                    if (cameraPreview) {
-                        cameraPreview.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
-                }, 100);
+                openGuestCamera();
                 return;
             } else if (cameraStream && !hasPhoto) {
                 e.preventDefault();

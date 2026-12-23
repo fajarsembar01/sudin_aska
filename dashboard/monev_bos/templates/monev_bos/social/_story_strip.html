@@ -183,6 +183,10 @@
     const captureButton = document.getElementById('schoolStoryCaptureButton');
     const retakeButton = document.getElementById('schoolStoryRetakeButton');
     const submitButton = document.getElementById('schoolStorySubmitButton');
+    document.addEventListener('aska:open-camera', function () {
+        bootstrap.Modal.getOrCreateInstance(createModal).show();
+    }, {once: true});
+
     let cameraStream = null;
     let gpsReady = false;
     let photoReady = false;
@@ -199,8 +203,17 @@
     function startCamera() {
         preview.classList.add('d-none');
         video.classList.remove('d-none');
+        captureButton.disabled = true;
+        if (!navigator.mediaDevices?.getUserMedia) {
+            alert('Kamera memerlukan HTTPS atau localhost dan browser yang mendukung akses kamera.');
+            return;
+        }
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
             .then(function (stream) {
+                if (!createModal.classList.contains('show')) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
                 cameraStream = stream;
                 video.srcObject = stream;
                 captureButton.disabled = false;
@@ -213,6 +226,10 @@
 
     function requestGps() {
         gpsReady = false;
+        if (!navigator.geolocation) {
+            document.getElementById('schoolStoryLocationText').textContent = 'GPS tidak tersedia di browser ini.';
+            return;
+        }
         document.getElementById('schoolStoryLocationText').textContent = 'Mengambil lokasi perangkat…';
         navigator.geolocation.getCurrentPosition(function (position) {
             const latitude = position.coords.latitude.toFixed(7);
@@ -240,6 +257,7 @@
         requestGps();
     });
     createModal.addEventListener('hidden.bs.modal', stopCamera);
+    window.addEventListener('pagehide', stopCamera);
     captureButton.addEventListener('click', function () {
         const maxWidth = 1400;
         let width = video.videoWidth || 960;

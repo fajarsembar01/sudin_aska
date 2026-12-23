@@ -1145,9 +1145,10 @@
                         <i class="bi bi-house me-1"></i><span class="oss-home-label">Home</span>
                     </a>
                     {% endif %}
+                    {% block portal_account_controls %}
                     <!-- Theme Toggle -->
                     <div class="form-check form-switch mb-0">
-                        <input class="form-check-input" type="checkbox" id="themeToggle" role="switch">
+                        <input class="form-check-input" type="checkbox" id="themeToggle" role="switch" aria-label="Mode gelap">
                         <label class="theme-toggle-label" for="themeToggle">
                             <i class="bi bi-sun-fill theme-icon theme-icon-sun"></i>
                             <i class="bi bi-moon-fill theme-icon theme-icon-moon"></i>
@@ -1204,6 +1205,7 @@
                     {% endif %}
 
                     {% include "portal/components/_user_menu.html" %}
+                    {% endblock %}
                 </div>
             </div>
         </div>
@@ -2132,6 +2134,8 @@
                         toastMessage: 'Transaksi daftar tamu ditolak.'
                     }
                 ]);
+            });
+
             addGroup('Pengajuan edit Monev BOS/BOP', quickConfig.monevEditUrl || '/monev-bos/admin/edit-requests', preview.monev_edit_requests, function (item) {
                 var title = (item.school_name || 'Sekolah') + ' • ' + (item.activity_code || 'Kegiatan');
                 var subtitle = (item.activity_name || '') + (item.reason ? ' • Alasan: ' + item.reason : '');
@@ -3044,6 +3048,20 @@
     </script>
     {% endif %}
     {% block portal_scripts %}{% endblock %}
+    {% if request.endpoint in ('daftar_tamu.sekolah_guestbook', 'monev_bos.sekolah_dashboard') %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            let choice;
+            try {
+                choice = JSON.parse(sessionStorage.getItem('aska.camera'));
+                sessionStorage.removeItem('aska.camera');
+            } catch { return; }
+            if (choice?.path !== location.pathname || Date.now() - choice.at > 60000) return;
+            if (document.querySelector('#requiredActivityCountsModal, .modal.show, .modal[aria-modal="true"]')) return;
+            document.dispatchEvent(new Event('aska:open-camera'));
+        });
+    </script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
 </body>
 

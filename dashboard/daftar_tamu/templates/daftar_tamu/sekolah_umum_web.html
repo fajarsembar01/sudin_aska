@@ -146,7 +146,7 @@
                         <tbody>
                             {% if public_rows %}
                             {% for row in public_rows %}
-                            <tr>
+                            <tr id="visit-{{ row.id }}" style="scroll-margin-top: 6rem">
                                 <td>
                                     {% if row.status == 'pending' %}
                                     <input class="form-check-input public-select" type="checkbox"

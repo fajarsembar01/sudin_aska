@@ -161,7 +161,11 @@ class ToaSSOValidationTests(unittest.TestCase):
             session['user'] = {'id': 7, 'role': 'sekolah'}
         with patch.object(routes, '_fetch_user_school', return_value={
             'id': 10, 'npsn': '00123456', 'name': 'Sekolah', 'metadata': {},
-        }), patch.object(routes, 'render_template', return_value='services') as render:
+        }), patch.object(routes, '_school_guest_rating', return_value=None), patch.object(
+            routes, '_school_gallery', return_value=[]
+        ), patch.object(
+            routes, 'render_template', return_value='services'
+        ) as render:
             for enabled in [False, True]:
                 app.config['TOA_SSO_ENABLED'] = enabled
                 response = client.get('/portal/sekolah')

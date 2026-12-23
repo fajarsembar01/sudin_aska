@@ -135,7 +135,7 @@
                 </thead>
                 <tbody>
                     {% for row in rows %}
-                    <tr data-transaction-id="{{ row.id }}">
+                    <tr {% if loop.changed(row.id) %}id="visit-{{ row.id }}"{% endif %} style="scroll-margin-top: 6rem" data-transaction-id="{{ row.id }}">
                         <td>
                             <div class="fw-semibold">{{ row.visit_at|jakarta('%d %b %Y') }}</div>
                             <div class="small text-muted">{{ row.visit_at|jakarta('%H:%M') }} WIB</div>

@@ -962,6 +962,10 @@ def _web_aska_base_url() -> str:
     return base.rstrip("/")
 
 
+def school_guestbook_url(npsn: str) -> str:
+    return f"{_web_aska_base_url()}/buku-tamu/{npsn}"
+
+
 def _get_guestbook_qr_payload(school_id: int) -> Optional[dict]:
     with get_cursor() as cur:
         cur.execute(
@@ -5266,7 +5270,7 @@ def sekolah_public_web() -> Response:
             per_page=public_per_page,
         )
 
-    guestbook_public_url = f"{_web_aska_base_url()}/buku-tamu/{school.get('npsn')}"
+    guestbook_public_url = school_guestbook_url(school["npsn"])
     qr_payload = _get_guestbook_qr_payload(school["id"])
     qr_ready = bool(
         qr_payload
@@ -7165,7 +7169,7 @@ def sekolah_guestbook_qr() -> Response:
     if paper not in {"a4", "a5"}:
         paper = "a4"
 
-    target_url = f"{_web_aska_base_url()}/buku-tamu/{school.get('npsn')}"
+    target_url = school_guestbook_url(school["npsn"])
     qr_payload = _get_guestbook_qr_payload(school.get("id"))
     qr_base64 = None
     if (
@@ -7401,7 +7405,7 @@ def sekolah_generate_guestbook_qr() -> Response:
         flash("Akun sekolah belum terhubung.", "danger")
         return redirect(url_for("daftar_tamu.sekolah_public_web"))
 
-    target_url = f"{_web_aska_base_url()}/buku-tamu/{school.get('npsn')}"
+    target_url = school_guestbook_url(school["npsn"])
 
     # Resolve logo path
     logo_path = None
