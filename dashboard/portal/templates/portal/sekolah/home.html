@@ -93,7 +93,7 @@
                 <div class="school-title">
                     <h1>{{ school.name }}</h1>
                     {% if guest_rating and guest_rating.rank %}
-                    <a class="hospitality-rank" href="https://sudindikju2.com/#hospitality:~:text=Hospitality%20Sekolah"
+                    <a class="hospitality-rank" href="https://sudindikju2.com/#hospitality:~:text={{ school.name | trim | urlencode | replace('-', '%2D') }}&amp;text=Minimum%20review%20selesai"
                        title="Lihat peringkat Hospitality di sudindikju2.com">
                         {{ icon('trophy-fill') }} #{{ guest_rating.rank }} · Top 10 Hospitality {{ icon('arrow-up-right') }}
                     </a>
@@ -278,6 +278,6 @@
 {% endblock %}
 
 {% block portal_scripts %}
-<script src="{{ url_for('portal.static', filename='school-home.js', v=3) }}"></script>
+<script src="{{ url_for('portal.static', filename='school-home.js', v=4) }}"></script>
 <script src="{{ url_for('portal.static', filename='school-search.js', v=4) }}"></script>
 {% endblock %}

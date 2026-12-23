@@ -50,11 +50,115 @@
         text-align: center;
         color: #6c757d;
     }
+
+    @media (max-width: 767.98px) {
+        main.container-fluid { padding: 16px 14px 28px !important; }
+        .navbar .navbar-toggler { min-height: 42px; }
+        html[data-theme="dark"] .navbar-toggler-icon { filter: none; }
+        .history-tools > * { flex: 1 0 auto; }
+        .history-tools .btn, .history-tools .dropdown-item, .visit-actions .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 44px;
+            padding: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 12px;
+        }
+        .history-tools .dropdown button { width: 100%; }
+        .history-tools .dropdown-item { justify-content: start; padding-inline: 16px; }
+        .history-list.card { background: transparent; box-shadow: none !important; }
+        .history-list > .card-body { padding: 0; min-width: 0; }
+        #historyFilters {
+            padding-inline: 14px;
+            margin-bottom: 12px;
+            border-radius: 16px;
+            background: var(--bg-surface);
+        }
+        #historyFilters label { padding: 12px 0 4px; font-size: 13px; font-weight: 600; }
+        #historyFilters select, #historyFilters button { min-height: 44px; font-size: 16px; width: 100%; }
+        #historyFilters button { margin-block: 16px; }
+        .history-summary { font-size: 13px; min-height: 32px; }
+        .history-summary a {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+            padding: 5px 9px;
+            color: var(--bs-primary-text-emphasis);
+            background: var(--bs-primary-bg-subtle);
+            border-radius: 20px;
+            text-decoration: none;
+        }
+        .history-summary i { font-size: 16px; line-height: 1; }
+        .history-list .visit-group summary {
+            color: var(--bs-primary-text-emphasis);
+            padding-block: 6px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .visit-group ul { font-size: 14px; padding-left: 16px; margin-bottom: 4px; }
+        .history-list .table-responsive { overflow: visible; }
+        .history-list table, .history-list tbody { display: block; min-width: 0; }
+        .history-list thead { display: none; }
+        .history-list tr {
+            display: grid;
+            grid-template-columns: minmax(0,1fr) auto;
+            gap: 10px 4px;
+            margin-bottom: 12px;
+            padding: 14px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+        }
+        .history-list td {
+            display: block;
+            padding: 0;
+            border: none;
+            grid-column: 1 / -1;
+            background: transparent;
+            box-shadow: none;
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
+        .history-list td.visit-time {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px 8px;
+            grid-column: 1;
+            font-size: 13px;
+        }
+        .visit-time i { color: var(--bs-primary-text-emphasis); }
+        .history-list td:nth-child(3) { grid-area: 1 / 2; }
+        .history-list td:nth-child(3) .badge { font-size: 11px; border-radius: 20px; padding: 6px 10px; }
+        .history-list td.visit-guest { display: flex; gap: 12px; font-size: 16px; }
+        .visit-thumb img { border-radius: 12px; object-fit: cover; }
+        .visit-guest .badge { white-space: normal; text-align: left; padding: 0; font-size: 12px; margin-block: 4px; }
+        .visit-guest .small, .visit-notes .small { font-size: 13px; }
+        .history-list .visit-notes { border-top: 1px solid var(--border-soft); padding-top: 9px; }
+        .visit-actions > div { width: 100%; flex-wrap: wrap; }
+        .visit-actions .btn { flex: 1 1 auto; font-size: 13px; }
+        .visit-actions button::after { content: attr(aria-label); }
+        .visit-actions [data-action="pending"]::after { content: "Tinjau ulang"; }
+        .history-list .pagination { width: 100%; justify-content: center; }
+        .history-list .page-link { padding: 10px clamp(8px, 3vw, 14px); }
+        @media (max-width: 359px) {
+            .history-tools .btn { font-size: 13px; }
+            .history-tools button i, .visit-time i { display: none !important; }
+            .history-list tr { padding: 11px; }
+        }
+    }
 </style>
 {% endblock %}
 
 {% block portal_content %}
-<section class="mb-4">
+<header class="d-md-none mb-3">
+    <h1 class="h5 fw-bold mb-1">{{ page_title }}</h1>
+    {% if school %}<div class="small text-muted">{{ school.name }} · NPSN {{ school.npsn }}</div>{% endif %}
+</header>
+<section class="mb-4 d-none d-md-block">
     <div class="card portal-hero border-0 shadow-sm">
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -86,42 +190,70 @@
 {% if error_message %}
 <div class="alert alert-warning">{{ error_message }}</div>
 {% else %}
-<section class="card border-0 shadow-sm">
+{% set excel_url = url_for('daftar_tamu.sekolah_riwayat_export', format='excel', status=status, guest_scope=guest_scope) %}
+{% set csv_url = url_for('daftar_tamu.sekolah_riwayat_export', format='csv', status=status, guest_scope=guest_scope) %}
+<div class="history-tools d-flex d-md-none gap-2 mb-3">
+    <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#historyFilters"
+        aria-controls="historyFilters" aria-expanded="false"><i class="bi bi-sliders"></i> Filter</button>
+    <a class="btn btn-outline-primary" href="{{ url_for('daftar_tamu.sekolah_riwayat_harian') }}">
+        <i class="bi bi-calendar-date"></i> Data harian</a>
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-download"></i> Unduh</button>
+        <div class="dropdown-menu dropdown-menu-end">
+            <a class="dropdown-item" href="{{ excel_url }}"><i class="bi bi-file-earmark-excel me-2"></i>Excel</a>
+            <a class="dropdown-item" href="{{ csv_url }}"><i class="bi bi-filetype-csv me-2"></i>CSV</a>
+        </div>
+    </div>
+</div>
+<section class="history-list card border-0 shadow-sm">
     <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div>
+        <div class="d-md-flex flex-wrap justify-content-between align-items-center gap-2 mb-md-3">
+            <div class="d-none d-md-block">
                 <h2 class="h6 fw-bold mb-0">Riwayat Tamu Kedinasan</h2>
                 <small class="text-muted">Status validasi admin akan muncul di sini.</small>
             </div>
-            <form method="get" class="d-flex flex-wrap gap-2">
-                <select name="status" class="form-select form-select-sm">
+            <form method="get" id="historyFilters" class="collapse d-md-flex flex-wrap gap-2">
+                <label class="d-md-none" for="visitStatus">Status validasi</label>
+                <select id="visitStatus" aria-label="Status validasi" name="status" class="form-select form-select-sm">
                     <option value="" {% if status=='' %}selected{% endif %}>Semua status</option>
                     <option value="pending" {% if status=='pending' %}selected{% endif %}>Menunggu</option>
                     <option value="approved" {% if status=='approved' %}selected{% endif %}>Disetujui</option>
                     <option value="rejected" {% if status=='rejected' %}selected{% endif %}>Ditolak</option>
                 </select>
-                <select name="guest_scope" class="form-select form-select-sm">
+                <label class="d-md-none" for="visitScope">Jenis tamu</label>
+                <select id="visitScope" aria-label="Jenis tamu" name="guest_scope" class="form-select form-select-sm">
                     <option value="all" {% if guest_scope=='all' %}selected{% endif %}>Semua tipe tamu</option>
                     <option value="sudin" {% if guest_scope=='sudin' %}selected{% endif %}>Sudindik JU 2</option>
                     <option value="umum" {% if guest_scope=='umum' %}selected{% endif %}>Instansi Pemerintah Lainnya</option>
                 </select>
-                <select name="per_page" class="form-select form-select-sm">
+                <label class="d-md-none" for="visitSize">Baris per halaman</label>
+                <select id="visitSize" aria-label="Baris per halaman" name="per_page" class="form-select form-select-sm">
                     {% for size in [10, 20, 50, 100] %}
                     <option value="{{ size }}" {% if per_page==size %}selected{% endif %}>{{ size }}</option>
                     {% endfor %}
                 </select>
-                <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
-                <a class="btn btn-sm btn-outline-success"
-                    href="{{ url_for('daftar_tamu.sekolah_riwayat_export', format='excel', status=status, guest_scope=guest_scope) }}">
+                <button type="submit" class="btn btn-sm btn-primary"><span class="d-md-none">Terapkan filter</span><span class="d-none d-md-inline">Filter</span></button>
+                <a class="btn btn-sm btn-outline-success d-none d-md-inline-block" href="{{ excel_url }}">
                     <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
                 </a>
-                <a class="btn btn-sm btn-outline-secondary"
-                    href="{{ url_for('daftar_tamu.sekolah_riwayat_export', format='csv', status=status, guest_scope=guest_scope) }}">
+                <a class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" href="{{ csv_url }}">
                     <i class="bi bi-filetype-csv me-1"></i>Download CSV
                 </a>
             </form>
         </div>
 
+        <div class="history-summary d-flex d-md-none flex-wrap align-items-center gap-2 mb-2">
+            <strong>{{ total_rows }} tamu</strong>
+            {% if status %}
+            <a href="{{ url_for('daftar_tamu.sekolah_riwayat', guest_scope=guest_scope, per_page=per_page) }}" aria-label="Hapus filter status">
+                {{ {'approved':'Disetujui','pending':'Menunggu','rejected':'Ditolak'}.get(status, status) }} <i class="bi bi-x"></i></a>
+            {% endif %}
+            {% if guest_scope != 'all' %}
+            <a href="{{ url_for('daftar_tamu.sekolah_riwayat', status=status, per_page=per_page) }}" aria-label="Hapus filter jenis tamu">
+                {{ 'Sudindik JU 2' if guest_scope == 'sudin' else 'Instansi lain' }} <i class="bi bi-x"></i></a>
+            {% endif %}
+        </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="bg-light">
@@ -135,21 +267,51 @@
                 </thead>
                 <tbody>
                     {% for row in rows %}
-                    <tr {% if loop.changed(row.id) %}id="visit-{{ row.id }}"{% endif %} style="scroll-margin-top: 6rem" data-transaction-id="{{ row.id }}">
-                        <td>
-                            <div class="fw-semibold">{{ row.visit_at|jakarta('%d %b %Y') }}</div>
+                    {% set first_visit_row = loop.changed(row.id) %}
+                    {% set grouped = row.guest_type == 'sudin' and not first_visit_row %}
+                    <tr {% if first_visit_row %}id="visit-{{ row.id }}"{% endif %}
+                        {% if grouped %}class="d-none d-md-table-row"{% endif %}
+                        style="scroll-margin-top: 6rem" data-transaction-id="{{ row.id }}">
+                        <td class="visit-time">
+                            <i class="bi bi-calendar3 d-md-none"></i>
+                            <div class="fw-semibold">{{ row.visit_at|jakarta('%d %b %Y')|replace('Dec','Des')|replace('Oct','Okt')|replace('Aug','Agu')|replace('May','Mei') }}</div>
                             <div class="small text-muted">{{ row.visit_at|jakarta('%H:%M') }} WIB</div>
                         </td>
-                        <td>
-                            <div class="fw-semibold">{{ row.guest_display or '-' }}</div>
-                            {% if row.guest_type == 'sudin' %}
-                            <span class="badge text-bg-primary-subtle text-primary-emphasis">Sudindik JU 2</span>
-                            {% else %}
-                            <span class="badge text-bg-success-subtle text-success-emphasis">Instansi Pemerintah Lainnya</span>
+                        <td class="visit-guest">
+                            {% if row.photo_path and not grouped %}
+                            {% set photo_name = row.photo_path.split('uploads/portal/')[-1] %}
+                            <a class="visit-thumb d-md-none" target="_blank" rel="noopener" aria-label="Lihat foto kunjungan"
+                                href="{{ url_for('portal.uploaded_file', filename=photo_name) }}">
+                                <picture>
+                                    <source media="(max-width: 767.98px)" srcset="{{ url_for('daftar_tamu.guestbook_photo_thumb', filename=photo_name, w=240) }}">
+                                    <img loading="lazy" alt="Foto" width="76" height="76">
+                                </picture>
+                            </a>
                             {% endif %}
-                            {% if row.purpose %}
-                            <div class="small text-muted">Tujuan: {{ row.purpose }}</div>
-                            {% endif %}
+                            <div>
+                                <div class="fw-semibold">{{ row.guest_display or '-' }}</div>
+                                {% if first_visit_row and row.guest_type == 'sudin' and row.guest_count > 1 %}
+                                {% set companions = rows | selectattr('id', 'equalto', row.id) | selectattr('guest_type', 'equalto', 'sudin') | list %}
+                                {% if companions|length > 1 %}
+                                <details class="visit-group d-md-none">
+                                    <summary>{{ companions|length - 1 }} tamu lainnya</summary>
+                                    <ul>
+                                        {% for guest in companions[1:] %}
+                                        <li>{{ guest.guest_display or '-' }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </details>
+                                {% endif %}
+                                {% endif %}
+                                {% if row.guest_type == 'sudin' %}
+                                <span class="badge text-bg-primary-subtle text-primary-emphasis">Sudindik JU 2</span>
+                                {% else %}
+                                <span class="badge text-bg-success-subtle text-success-emphasis">Instansi Pemerintah Lainnya</span>
+                                {% endif %}
+                                {% if row.purpose %}
+                                <div class="small text-muted"><span class="d-none d-md-inline">Tujuan: </span>{{ row.purpose }}</div>
+                                {% endif %}
+                            </div>
                         </td>
                         <td>
                             {% if row.status == 'approved' %}
@@ -160,13 +322,15 @@
                             <span class="badge text-bg-warning">Menunggu</span>
                             {% endif %}
                         </td>
-                        <td>
-                            <div class="small text-muted">{{ row.reviewer_notes or '-' }}</div>
+                        <td class="visit-notes {% if not row.reviewer_notes and not row.reviewer_name %}d-none d-md-table-cell{% endif %}">
+                            {% if row.reviewer_notes %}
+                            <div class="small text-muted"><strong class="d-md-none">Catatan admin · </strong>{{ row.reviewer_notes }}</div>
+                            {% else %}<div class="small text-muted d-none d-md-block">-</div>{% endif %}
                             {% if row.reviewer_name %}
-                            <div class="small text-muted">oleh {{ row.reviewer_name }}</div>
+                            <div class="small text-muted"><span class="d-md-none"><i class="bi bi-person-check me-1"></i>Pemeriksa · </span><span class="d-none d-md-inline">oleh </span>{{ row.reviewer_name }}</div>
                             {% endif %}
                         </td>
-                        <td class="text-end">
+                        <td class="text-end visit-actions {% if row.guest_type == 'sudin' %}d-none d-md-table-cell{% endif %}">
                             {% if row.guest_type == 'sudin' %}
                                 {% if row.photo_path %}
                                 {% set photo_name = row.photo_path.split('uploads/portal/')[-1] %}
@@ -182,7 +346,7 @@
                                 {% if row.photo_path %}
                                 {% set photo_name = row.photo_path.split('uploads/portal/')[-1] %}
                                 <a href="{{ url_for('portal.uploaded_file', filename=photo_name) }}" target="_blank"
-                                    class="btn btn-sm btn-outline-info" title="Lihat foto" aria-label="Lihat foto">
+                                    class="btn btn-sm btn-outline-info d-none d-md-inline-block" title="Lihat foto" aria-label="Lihat foto">
                                     <i class="bi bi-eye"></i>
                                 </a>
                                 {% endif %}
@@ -224,20 +388,30 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Belum ada transaksi.</td>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            {% if status or guest_scope != 'all' %}
+                            Tidak ada kunjungan yang sesuai dengan filter.
+                            <div class="mt-3">
+                                <a class="btn btn-outline-primary" href="{{ url_for('daftar_tamu.sekolah_riwayat', per_page=per_page) }}">Hapus semua filter</a>
+                            </div>
+                            {% else %}
+                            Belum ada kunjungan kedinasan.
+                            {% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
+        {% if total_rows %}
         {% set start_row = ((page - 1) * per_page) + 1 if total_rows else 0 %}
         {% set end_row = ((page - 1) * per_page) + (rows|length) if total_rows else 0 %}
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-            <small class="text-muted">Menampilkan {{ start_row }}-{{ end_row }} dari {{ total_rows }} baris riwayat</small>
-            <ul class="pagination pagination-sm mb-0">
+            <small class="text-muted">Tamu {{ start_row }}–{{ end_row }} dari {{ total_rows }}</small>
+            <ul class="pagination pagination-sm mb-0 {% if total_pages < 2 %}d-none{% endif %}">
                 <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-                    <a class="page-link" href="{{ url_for('daftar_tamu.sekolah_riwayat', status=status, guest_scope=guest_scope, per_page=per_page, page=page-1) }}">Prev</a>
+                    <a class="page-link" href="{{ url_for('daftar_tamu.sekolah_riwayat', status=status, guest_scope=guest_scope, per_page=per_page, page=page-1) }}" aria-label="Sebelumnya"><span class="d-none d-md-inline">Prev</span><i class="bi bi-chevron-left d-md-none"></i></a>
                 </li>
                 {% set start_page = 1 if page - 2 < 1 else page - 2 %}
                 {% set end_page = total_pages if page + 2 > total_pages else page + 2 %}
@@ -247,10 +421,11 @@
                 </li>
                 {% endfor %}
                 <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-                    <a class="page-link" href="{{ url_for('daftar_tamu.sekolah_riwayat', status=status, guest_scope=guest_scope, per_page=per_page, page=page+1) }}">Next</a>
+                    <a class="page-link" href="{{ url_for('daftar_tamu.sekolah_riwayat', status=status, guest_scope=guest_scope, per_page=per_page, page=page+1) }}" aria-label="Berikutnya"><span class="d-none d-md-inline">Next</span><i class="bi bi-chevron-right d-md-none"></i></a>
                 </li>
             </ul>
         </div>
+        {% endif %}
     </div>
 </section>
 {% endif %}

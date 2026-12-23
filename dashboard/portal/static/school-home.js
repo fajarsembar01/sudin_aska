@@ -1,4 +1,12 @@
 (() => {
+    document.querySelectorAll('main > .alert-success.alert-dismissible').forEach(alert => {
+        setTimeout(() => {
+            if (!alert.isConnected || !alert.classList.contains('show')) return;
+            if (window.bootstrap?.Alert) window.bootstrap.Alert.getOrCreateInstance(alert).close();
+            else alert.remove();
+        }, 3000);
+    });
+
     const copy = document.getElementById('copy');
     let resetCopy;
     copy?.addEventListener('click', async () => {
