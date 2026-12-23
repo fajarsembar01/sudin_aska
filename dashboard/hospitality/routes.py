@@ -31,6 +31,7 @@ from dashboard.telegram_notifications import (
 )
 
 from .queries import (
+    PUBLIC_RANKING_MIN_REVIEWS,
     HOSPITALITY_SCORE_MAX,
     create_assessment,
     create_comment,
@@ -196,7 +197,10 @@ def _public_school_logo_url(value: Optional[str]) -> Optional[str]:
 @hospitality_bp.route("/api/public/top-schools", methods=["GET"])
 def public_top_hospitality_schools() -> Response:
     limit = min(11, max(1, request.args.get("limit", 11, type=int)))
-    min_reviews = max(300, request.args.get("min_reviews", 300, type=int))
+    min_reviews = max(
+        PUBLIC_RANKING_MIN_REVIEWS,
+        request.args.get("min_reviews", PUBLIC_RANKING_MIN_REVIEWS, type=int),
+    )
     rows = fetch_guestbook_review_top_schools(
         limit=limit, min_reviews=min_reviews
     )

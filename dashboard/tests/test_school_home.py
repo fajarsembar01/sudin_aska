@@ -55,6 +55,32 @@ class SchoolHomeTests(unittest.TestCase):
         self.assertIn("90 ulasan", html)
         self.assertIn("guestbook-reviews?review_status=completed", html)
 
+    def test_hospitality_badge_uses_public_top_ten(self):
+        school = {"id": 9, "name": "SD Contoh", "npsn": "00012345", "metadata": {}}
+        with patch.object(routes, "_fetch_user_school", return_value=school), \
+             patch.object(routes, "_school_gallery", return_value=[]), \
+             patch("dashboard.hospitality.queries.fetch_guestbook_review_rating_distribution") as ratings, \
+             patch("dashboard.hospitality.queries.fetch_guestbook_review_top_schools") as top, \
+             patch.dict(self.app.template_context_processors, {None: [], "portal": []}):
+            for count, position in [(300, 1), (310, 10), (310, 11), (299, 1)]:
+                with self.subTest(count=count, position=position):
+                    ratings.return_value = [{"rating": 5, "total": count}]
+                    top.reset_mock()
+                    top.return_value = [
+                        {"school_id": 9 if i == position else 100 + i} for i in range(1, 11)
+                    ]
+                    html = self.client.get("/portal/sekolah").get_data(as_text=True)
+                    if count < 300:
+                        top.assert_not_called()
+                    else:
+                        top.assert_called_once_with(limit=10, min_reviews=300)
+                    if count >= 300 and position <= 10:
+                        self.assertIn(f"#{position} · Top 10 Hospitality", html)
+                        self.assertIn('href="https://sudindikju2.com/#hospitality:~:text=Hospitality%20Sekolah"', html)
+                    else:
+                        self.assertNotIn("https://sudindikju2.com/#hospitality:~:text=Hospitality%20Sekolah", html)
+                    self.assertIn(f"{count} ulasan", html)
+
     def test_school_navbar_uses_portal_controls(self):
         school = {"id": 9, "name": "SD Contoh", "logo_url": "/logo.png"}
         context = {

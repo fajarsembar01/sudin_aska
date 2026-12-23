@@ -2,7 +2,7 @@
 {% set page_title = "Beranda Sekolah" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('portal.static', filename='school-home.css', v=11) }}">
+<link rel="stylesheet" href="{{ url_for('portal.static', filename='school-home.css', v=12) }}">
 {% endblock %}
 
 {% block portal_nav %}
@@ -90,7 +90,15 @@
                     {% if school.kecamatan_name %}<span>{{ icon('geo-alt') }} {{ school.kecamatan_name }}</span>{% endif %}
                     <a href="{{ url_for('portal.sekolah_profile') }}">{{ icon('pencil') }} Edit profil</a>
                 </div>
-                <h1>{{ school.name }}</h1>
+                <div class="school-title">
+                    <h1>{{ school.name }}</h1>
+                    {% if guest_rating and guest_rating.rank %}
+                    <a class="hospitality-rank" href="https://sudindikju2.com/#hospitality:~:text=Hospitality%20Sekolah"
+                       title="Lihat peringkat Hospitality di sudindikju2.com">
+                        {{ icon('trophy-fill') }} #{{ guest_rating.rank }} · Top 10 Hospitality {{ icon('arrow-up-right') }}
+                    </a>
+                    {% endif %}
+                </div>
             </div>
             <dl>
                 <div>

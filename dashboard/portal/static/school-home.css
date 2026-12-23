@@ -120,7 +120,19 @@ body { background: var(--page); }
 .metadata > * { display: flex; align-items: center; gap: 5px; }
 .metadata a { border-left: 1px solid #ffffff66; padding-left: 15px; }
 .profile a:hover:not(#guestbook), .heading a:hover, .secondary:hover { text-decoration: underline; }
-.profile h1 { font-size: clamp(23px, 2.2vw, 32px); line-height: 1.22; margin-top: 5px; }
+.school-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; margin-top: 5px; }
+.profile h1 { font-size: clamp(23px, 2.2vw, 32px); line-height: 1.22; }
+.profile .hospitality-rank {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(110deg, #fff0ad, #ffcb4d);
+    color: #532f00;
+    font-size: 12px;
+    font-weight: 800;
+}
 dl { display: flex; gap: 12px 32px; flex-wrap: wrap; }
 dt { font-size: 12px; color: #dceaff; gap: 6px; }
 dd { font-weight: 700; margin-top: 2px; }

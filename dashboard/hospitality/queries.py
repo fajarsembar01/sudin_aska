@@ -9,6 +9,8 @@ from psycopg2.extras import Json
 
 from dashboard.db_access import get_cursor
 
+PUBLIC_RANKING_MIN_REVIEWS = 300
+
 try:
     from zoneinfo import ZoneInfo
 except (ImportError, ModuleNotFoundError):
@@ -1418,7 +1420,7 @@ def fetch_guestbook_review_top_schools(
             JOIN portal_schools s ON s.id = scored.school_id
             GROUP BY s.id, s.name, s.npsn, s.jenjang, s.logo_url
             HAVING COUNT(*) >= %s
-            ORDER BY avg_rating DESC NULLS LAST, review_count DESC, s.name ASC
+            ORDER BY avg_rating DESC NULLS LAST, review_count DESC, s.name ASC, s.id ASC
             LIMIT %s
             """,
             (safe_min_reviews, safe_limit),

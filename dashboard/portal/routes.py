@@ -2131,7 +2131,11 @@ def schools() -> Response:
 
 
 def _school_guest_rating(school_id: int) -> dict | None:
-    from dashboard.hospitality.queries import fetch_guestbook_review_rating_distribution
+    from dashboard.hospitality.queries import (
+        PUBLIC_RANKING_MIN_REVIEWS,
+        fetch_guestbook_review_rating_distribution,
+        fetch_guestbook_review_top_schools,
+    )
 
     try:
         ratings = fetch_guestbook_review_rating_distribution(school_id=school_id)
@@ -2140,7 +2144,20 @@ def _school_guest_rating(school_id: int) -> dict | None:
         return None
     count = sum(row["total"] for row in ratings)
     points = sum(row["rating"] * row["total"] for row in ratings)
+    rank = None
+    if count >= PUBLIC_RANKING_MIN_REVIEWS:
+        try:
+            leaders = fetch_guestbook_review_top_schools(
+                limit=10, min_reviews=PUBLIC_RANKING_MIN_REVIEWS
+            )
+            rank = next(
+                (i for i, row in enumerate(leaders, 1) if row["school_id"] == school_id),
+                None,
+            )
+        except Exception:
+            current_app.logger.exception("Gagal memuat peringkat Hospitality sekolah %s", school_id)
     return {
+        "rank": rank,
         "count": count,
         "average": f"{points / count:.1f}".replace(".", ",") if count else None,
     }
