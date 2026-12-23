@@ -2190,15 +2190,13 @@ def sekolah_home() -> Response:
             "col_class": "col-lg-4 col-md-6 col-12",
         },
     ]
-    from dashboard.toa_sso import sso_ready
-    toa_ready = sso_ready()
     cards.append({
         "title": "Try Out / TOA",
-        "description": "Kelola Try Out Adaptif menggunakan akun sekolah Anda." if toa_ready else "Layanan Try Out Adaptif sedang disiapkan.",
+        "description": "Lihat dan unduh hasil Try Out Adaptif sekolah Anda.",
         "icon": "bi-megaphone",
-        "href": url_for("toa_sso.launch") if toa_ready else None,
-        "disabled": not toa_ready,
-        "badge_text": None if toa_ready else "Segera tersedia",
+        "href": url_for("toa.archive"),
+        "disabled": False,
+        "badge_text": None,
         "col_class": "col-lg-4 col-md-6 col-12",
     })
     return render_template(

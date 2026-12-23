@@ -64,7 +64,7 @@ def create_app() -> Flask:
 
     csrf = CSRFProtect(app)
 
-    from .toa_sso import toa_sso_bp, token as toa_sso_token
+    from .toa.sso import toa_sso_bp, token as toa_sso_token
     app.config.update(
         TOA_SSO_ENABLED=os.getenv("TOA_SSO_ENABLED", "0").lower() in {"1", "true", "yes"},
         TOA_SSO_CLIENT_SECRET=os.getenv("TOA_SSO_CLIENT_SECRET", ""),
@@ -75,6 +75,8 @@ def create_app() -> Flask:
         TOA_SSO_START_URL=os.getenv("TOA_SSO_START_URL", "https://toa.sudindikju2.com/auth/sso/admin/redirect"),
     )
     app.register_blueprint(toa_sso_bp)
+    from .toa.routes import toa_bp
+    app.register_blueprint(toa_bp)
     # Server-to-server exchange authenticates with a dedicated client secret + PKCE.
     csrf.exempt(toa_sso_token)
 

@@ -1,5 +1,10 @@
 # Login TOA melalui akun sekolah ASKA
 
+Mulai arsip hasil 2026, menu **Try Out / TOA** membuka mini app
+`dashboard/toa/` pada `/toa/`. Tombol **Buka TOA** di dalamnya memulai alur SSO
+yang dijelaskan di bawah. Arsip hasil tetap dapat dibuka ketika server TOA
+berhenti; lihat [panduan arsip](../dashboard/toa/README.md).
+
 Sisi penyedia identitas ada di repo ini. Penerima login tersedia di repo
 `sofelijo/ANBK_TO`; kedua sisi harus terpasang sebelum integrasi diaktifkan. Domain admin:
 `https://admin.sudindikju2.com`; domain TOA: `https://toa.sudindikju2.com`.
@@ -54,8 +59,8 @@ saat penerbitan berikutnya. Penyimpanan database mendukung banyak worker.
 
 ## Kontrak untuk implementasi Laravel TOA
 
-1. Menu **Try Out / TOA** pada pilihan layanan sekolah dan navigasi PANBERSS
-   mengarah ke `GET /auth/sso/toa` di admin. Endpoint ini mengarahkan browser ke
+1. Tombol **Buka TOA** pada arsip hasil mengarah ke `GET /auth/sso/toa` di admin.
+   Endpoint ini mengarahkan browser ke
    `https://toa.sudindikju2.com/auth/sso/admin/redirect`.
 2. Di endpoint TOA tersebut, buat `state` acak base64url (32–256 karakter) dan
    PKCE `code_verifier` acak (43–128 karakter dari `A-Za-z0-9._~-`). Simpan

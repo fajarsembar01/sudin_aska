@@ -1,0 +1,25 @@
+{% extends "portal/base_portal.html" %}
+{% block title %}Rincian hasil TOA{% endblock %}
+{% block portal_content %}
+<div class="container py-4">
+  <div class="d-print-none mb-3 d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ url_for('toa.archive') }}">Kembali</a><button class="btn btn-outline-primary" onclick="window.print()">Cetak / simpan PDF</button></div>
+  <h1 class="h3">{{ result.assessment_title }}</h1>
+  <p class="mb-1"><strong>{{ result.student_name }}</strong>{% if result.student_identifier %} · {{ result.student_identifier }}{% endif %}</p>
+  <p>Nilai: <strong>{{ result.score }} / {{ result.max_score }}</strong> · Selesai: {{ result.submitted_at or '—' }}</p>
+  {% for item in result.questions %}
+  {% set q = item.snapshot or {} %}
+  {% set meta = q.metadata or {} %}
+  <section class="card mb-3 break-inside-avoid"><div class="card-body">
+    <h2 class="h6">Soal {{ item.position }} · {{ 'Benar' if item.is_correct else 'Belum benar' }} · {{ item.points_awarded or 0 }} poin</h2>
+    {% if q.stimulus %}<p style="white-space:pre-wrap">{{ q.stimulus }}</p>{% endif %}
+    {% if meta.illustration and meta.illustration.path %}<img class="img-fluid rounded mb-3" style="max-height:350px" src="{{ url_for('toa.media', filename=meta.illustration.path) }}" alt="Ilustrasi soal">{% endif %}
+    {% if q.prompt %}<p style="white-space:pre-wrap">{{ q.prompt }}</p>{% endif %}
+    {% if q.options %}<ol class="ps-4">{% for option in q.options %}<li class="mb-1 {% if option.is_correct %}text-success fw-semibold{% elif option.id|string in item.selected_ids %}text-danger{% endif %}">{{ option.content }}{% if option.id|string in item.selected_ids %} <small>(dipilih)</small>{% endif %}{% if option.is_correct %} <small>(kunci)</small>{% endif %}</li>{% endfor %}</ol>{% endif %}
+    {% if item.matrix_rows %}<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Pernyataan</th><th>Jawaban siswa</th><th>Kunci</th></tr></thead><tbody>{% for row in item.matrix_rows %}<tr><td>{{ row.statement }}</td><td>{{ row.chosen }}</td><td>{{ row.correct }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    {% if q.explanation %}<div class="alert alert-light border mt-3 mb-0"><strong>Pembahasan</strong><p class="mb-0" style="white-space:pre-wrap">{{ q.explanation }}</p></div>{% endif %}
+    {% if meta.explanation_illustration and meta.explanation_illustration.path %}<img class="img-fluid rounded mt-2" style="max-height:350px" src="{{ url_for('toa.media', filename=meta.explanation_illustration.path) }}" alt="Gambar pembahasan">{% endif %}
+  </div></section>
+  {% endfor %}
+</div>
+<style>@media print {.break-inside-avoid {break-inside:avoid} nav, footer {display:none!important}}</style>
+{% endblock %}

@@ -11,8 +11,8 @@ from urllib.parse import urlencode, urlsplit
 
 from flask import Blueprint, abort, current_app, jsonify, redirect, request, url_for
 
-from .auth import current_user
-from .db_access import get_cursor
+from ..auth import current_user
+from ..db_access import get_cursor
 
 toa_sso_bp = Blueprint("toa_sso", __name__)
 CLIENT_ID = "toa"

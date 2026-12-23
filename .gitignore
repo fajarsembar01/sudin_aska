@@ -114,6 +114,7 @@ twitter_posts.txt
 /check_activity.py
 /scripts/resize_image.py
 /scripts/data_extractor.py
+/data/toa/
 /generate_tanggal_edit_sql.py
 /tutorial_update_tanggal_edit.md
 
