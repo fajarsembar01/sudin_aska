@@ -18,6 +18,7 @@ from flask import Blueprint, abort, current_app, jsonify, render_template, reque
 from dashboard.auth import current_user, role_required
 from dashboard.db_access import get_cursor
 from dashboard.toa.sso import sso_ready
+from .formatting import format_stimulus
 toa_bp = Blueprint("toa", __name__, url_prefix="/toa", template_folder="templates")
 
 SORT_COLUMNS = {
@@ -114,6 +115,7 @@ def result(public_id):
     result = _find_result(str(public_id), _school_npsn())
     for item in result["questions"]:
         snapshot = item.get("snapshot") or {}
+        item["stimulus_html"] = format_stimulus(snapshot.get("stimulus"))
         response = item.get("response") or {}
         item["selected_ids"] = {str(id) for id in response.get("option_ids", [])}
         metadata = snapshot.get("metadata") or {}
