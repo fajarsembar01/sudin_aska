@@ -156,7 +156,7 @@
 {% if school %}
 {% set needs_profile = cards | selectattr('requires_headmaster', 'defined') | selectattr('requires_headmaster') | list %}
 <nav class="school-dock" aria-label="Akses cepat sekolah">
-    <a href="{{ url_for('daftar_tamu.sekolah_riwayat') }}">{{ icon('journal-text') }}Buku Tamu</a>
+    <a href="{{ url_for('daftar_tamu.sekolah_guestbook') }}">{{ icon('journal-text') }}Buku Tamu</a>
     <a href="{{ url_for('laporan.sekolah_laporan_list') }}">{{ icon('file-earmark-text') }}Laporan</a>
     <button type="button" class="dock-camera" data-dialog="camera-options" aria-haspopup="dialog" aria-controls="camera-options">
         <span>{{ icon('camera-fill') }}</span>Kamera

@@ -93,6 +93,10 @@ class SchoolHomeTests(unittest.TestCase):
         self.assertIn('aria-controls="camera-options"', complete)
         self.assertEqual(complete.count('id="camera-options"'), 1)
         dock = complete.split('class="school-dock"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('href="/daftar-tamu/sekolah"', dock)
+        self.assertIn('class="panel app" href="/daftar-tamu/sekolah"', complete)
+        self.assertNotIn('data-camera-start', dock)
+        self.assertNotIn('/daftar-tamu/sekolah/riwayat', dock)
         self.assertEqual(dock.count('<a '), 4)
         self.assertEqual(dock.split('class="dock-camera"', 1)[0].count('<a '), 2)
         self.assertIn('href="#mini-app"', dock)
