@@ -2,6 +2,8 @@
 
 Mini app ini memberi akun sekolah akses baca dan unduh ke hasil TOA milik NPSN-nya. SSO ke aplikasi TOA tetap tersedia melalui tombol **Buka TOA**. Tombol memeriksa `/up` pada server TOA; mulai 29 Desember 2026 (WIB), jika server tidak dapat diakses, portal menampilkan pesan penghentian sementara. Pembahasan untuk dua paket pada arsip 23 Desember 2026 sudah dirilis di TOA.
 
+Rekap menampilkan skor dan persentase (`skor / skor maksimum × 100`), dapat diurutkan lewat judul kolom, dan unduhan Excel memuat persentase yang sama. Navbar pada halaman mini app TOA hanya menampilkan **Hasil Nilai** dan **Buka TOA**; menu PANBERSS tetap ada pada halaman PANBERSS.
+
 ## Data
 
 Arsip dibuat dari backup PostgreSQL TOA 23 Desember 2026. `dashboard_toa_results` menyimpan satu baris per pengerjaan dengan detail soal, jawaban siswa, kunci, dan pembahasan terkompresi. Kunci akses halaman adalah NPSN akun sekolah ASKA; ID pengerjaan tidak pernah memberi akses lintas sekolah. Media soal berasal dari `storage/app/public` pada backup TOA dan ditempatkan di `data/toa/public` (diabaikan Git). Hasil yang masuk ke TOA **setelah** backup tersebut perlu diimpor lagi dari backup yang lebih baru sebelum server TOA ditutup.

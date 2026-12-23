@@ -899,15 +899,20 @@
                 {% elif current_user and current_user.role == 'sekolah' %}{{ url_for('portal.sekolah_rooms')}}
                 {% endif %}">
                 <span class="icon-badge brand-icon text-primary">
-                    <i class="bi bi-building"></i>
+                    <i class="bi {{ 'bi-megaphone' if request.blueprint == 'toa' else 'bi-building' }}"></i>
                 </span>
-                <span class="fw-bold">PANBERSS</span>
+                <span class="fw-bold">{{ 'TOA' if request.blueprint == 'toa' else 'PANBERSS' }}</span>
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#portalNavbar">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="portalNavbar">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+
+                    {% if request.blueprint == 'toa' %}
+                    <li class="nav-item"><a class="nav-link {% if request.endpoint == 'toa.archive' %}active{% endif %}" href="{{ url_for('toa.archive') }}"><i class="bi bi-table nav-icon"></i>Hasil Nilai</a></li>
+                    <li class="nav-item"><button id="open-toa" type="button" class="nav-link border-0 bg-transparent"><i class="bi bi-box-arrow-up-right nav-icon"></i>Buka TOA</button></li>
+                    {% else %}
 
                     {% if current_user and current_user.role == 'sekolah' %}
                     <li class="nav-item">
@@ -1129,6 +1134,7 @@
                             <i class="bi bi-gear nav-icon"></i>Pengaturan
                         </a>
                     </li> -->
+                    {% endif %}
                     {% endif %}
                 </ul>
 
@@ -3021,6 +3027,22 @@
         requiredModal.show();
         }) ();
     </script>
+    {% if request.blueprint == 'toa' %}
+    <div class="modal fade" id="toa-unavailable" tabindex="-1" aria-labelledby="toa-unavailable-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="toa-unavailable-title">TOA tidak dapat diakses</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div><div class="modal-body">Server TOA sedang dihentikan sementara. Hasil try out tetap dapat dilihat di halaman ini.</div><div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tutup</button></div></div></div></div>
+    <script>
+    document.getElementById('open-toa')?.addEventListener('click', async function () {
+      const button = this; button.disabled = true;
+      try {
+        const response = await fetch({{ url_for('toa.status')|tojson }}, {credentials: 'same-origin', cache: 'no-store'});
+        const data = await response.json();
+        if (data.available && data.url) { window.location.assign(data.url); return; }
+        if (data.shutdown_message) bootstrap.Modal.getOrCreateInstance(document.getElementById('toa-unavailable')).show();
+        else alert('TOA sementara tidak dapat diakses. Silakan coba kembali.');
+      } catch (_) { bootstrap.Modal.getOrCreateInstance(document.getElementById('toa-unavailable')).show(); }
+      finally { button.disabled = false; }
+    });
+    </script>
+    {% endif %}
     {% block portal_scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
 </body>
