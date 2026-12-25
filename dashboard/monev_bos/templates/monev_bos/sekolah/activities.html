@@ -299,7 +299,7 @@
         <div class="card-header bg-body-tertiary py-3 px-3 px-md-4 border-bottom no-print">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                 <h6 class="m-0 fw-bold text-body">
-                    Daftar Kegiatan {{ fund_source }} <span class="badge bg-primary-subtle text-primary border ms-1" id="activityCountBadge">{{ activities|length }} Kegiatan</span>
+                    Daftar Kegiatan {{ fund_source }} <span class="badge bg-primary-subtle text-primary border ms-1" id="activityCountBadge">{{ counted_activities|length }} Kegiatan</span>
                 </h6>
                 {% if report.status in ['draft', 'needs_revision'] %}
                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -337,10 +337,10 @@
             </div>
             <div class="school-activity-filter-toolbar mt-2">
                 <div class="d-flex flex-wrap gap-2 school-activity-status-filter" role="group" aria-label="Filter status kegiatan">
-                    <button type="button" class="btn btn-sm btn-primary active" data-school-status-filter="all" aria-pressed="true"><i class="bi bi-list-ul me-1"></i>Semua <span class="school-status-filter-count" data-school-status-count="all">{{ activities|length }}</span></button>
-                    <button type="button" class="btn btn-sm btn-outline-success" data-school-status-filter="valid" aria-pressed="false"><i class="bi bi-check-circle me-1"></i>Sesuai <span class="school-status-filter-count" data-school-status-count="valid">{{ activities|selectattr('status', 'equalto', 'valid')|list|length }}</span></button>
-                    <button type="button" class="btn btn-sm btn-outline-warning" data-school-status-filter="pending" aria-pressed="false"><i class="bi bi-hourglass-split me-1"></i>Pending <span class="school-status-filter-count" data-school-status-count="pending">{{ (activities|selectattr('status', 'equalto', 'pending')|list|length) + (activities|selectattr('status', 'equalto', 'in_review')|list|length) }}</span></button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" data-school-status-filter="invalid" aria-pressed="false"><i class="bi bi-x-circle me-1"></i>Revisi <span class="school-status-filter-count" data-school-status-count="invalid">{{ activities|selectattr('status', 'equalto', 'invalid')|list|length }}</span></button>
+                    <button type="button" class="btn btn-sm btn-primary active" data-school-status-filter="all" aria-pressed="true"><i class="bi bi-list-ul me-1"></i>Semua <span class="school-status-filter-count" data-school-status-count="all">{{ counted_activities|length }}</span></button>
+                    <button type="button" class="btn btn-sm btn-outline-success" data-school-status-filter="valid" aria-pressed="false"><i class="bi bi-check-circle me-1"></i>Sesuai <span class="school-status-filter-count" data-school-status-count="valid">{{ counted_activities|selectattr('status', 'equalto', 'valid')|list|length }}</span></button>
+                    <button type="button" class="btn btn-sm btn-outline-warning" data-school-status-filter="pending" aria-pressed="false"><i class="bi bi-hourglass-split me-1"></i>Pending <span class="school-status-filter-count" data-school-status-count="pending">{{ (counted_activities|selectattr('status', 'equalto', 'pending')|list|length) + (counted_activities|selectattr('status', 'equalto', 'in_review')|list|length) }}</span></button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-school-status-filter="invalid" aria-pressed="false"><i class="bi bi-x-circle me-1"></i>Revisi <span class="school-status-filter-count" data-school-status-count="invalid">{{ counted_activities|selectattr('status', 'equalto', 'invalid')|list|length }}</span></button>
                 </div>
                 <div class="input-group input-group-sm school-activity-sort-control">
                     <label class="input-group-text bg-body" for="schoolActivitySort"><i class="bi bi-sort-down me-1"></i>Urutan</label>
@@ -2747,8 +2747,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const countedIds = new Set({{ counted_activities|map(attribute='id')|map('string')|list|tojson }});
+    const sourceItems = Array.from(rows.length ? rows : cards).filter(item => countedIds.has(item.dataset.activityId));
+
     function refreshStatusCounts() {
-        const sourceItems = rows.length ? rows : cards;
         const counts = { all: sourceItems.length, valid: 0, pending: 0, invalid: 0 };
         sourceItems.forEach(item => {
             const status = normalizedStatus(item);
@@ -2778,8 +2780,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (emptyMsg) emptyMsg.style.display = (visibleRows === 0 && rows.length > 0) ? '' : 'none';
         if (mobileEmptyMsg) mobileEmptyMsg.style.display = (visibleCards === 0 && cards.length > 0) ? '' : 'none';
         if (countBadge) {
-            const visible = rows.length ? visibleRows : visibleCards;
-            const total = rows.length || cards.length;
+            const visible = sourceItems.filter(item => item.style.display !== 'none').length;
+            const total = sourceItems.length;
             const isFiltered = activeStatusFilter !== 'all' || query.trim() !== '';
             countBadge.textContent = (isFiltered ? visible + ' / ' + total : total) + ' Kegiatan';
         }
@@ -2857,7 +2859,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label for="edit{{ prefix }}Count" class="form-label fw-bold">Total Kegiatan {{ label }} <span class="text-danger">*</span></label>
+                    <label for="edit{{ prefix }}Count" class="form-label fw-bold">Total Kegiatan {{ label }} (tanpa STS) <span class="text-danger">*</span></label>
                     <input type="number" inputmode="numeric" min="0" max="2147483647" step="1" class="form-control fw-bold"
                         id="edit{{ prefix }}Count" name="{{ prefix }}_activity_count" required
                         value="{{ report.get(prefix ~ '_activity_count') if report.get(prefix ~ '_activity_count') is not none else '' }}">

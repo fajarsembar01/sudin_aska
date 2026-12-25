@@ -55,7 +55,7 @@
                                     value="{{ request.form.get(count_field, '') if request.method == 'POST' else (saved_count if saved_count is not none else '') }}"
                                     required {% if report and report.status not in ['draft', 'needs_revision'] %}readonly{% endif %}
                                     placeholder="Contoh: 10">
-                                <div class="form-text">Jumlah kegiatan {{ label }} yang seharusnya dilaporkan pada triwulan ini. Setiap baris kegiatan yang diinput dihitung satu kegiatan.</div>
+                                <div class="form-text">Jumlah kegiatan {{ label }} yang seharusnya dilaporkan pada triwulan ini. Jangan sertakan jenis belanja STS.</div>
                             </div>
                         </fieldset>
                         {% endfor %}

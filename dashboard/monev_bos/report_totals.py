@@ -38,11 +38,19 @@ def parse_report_totals(form):
     return tuple(values)
 
 
+def counts_as_activity(item):
+    for key in ("expense_type_code", "expense_type_name"):
+        value = (item.get(key) or "").strip().upper()
+        if re.match(r"^STS\b", value) or value in ("SURAT TANDA SETORAN", "SURAT TANDA SETORAN (STS)"):
+            return False
+    return True
+
+
 def activity_input_progress(report, activities):
     progress = []
     for fund, column in (("BOS", "bosp_activity_count"), ("BOP", "bop_activity_count")):
         expected = report.get(column)
-        entered = sum(1 for item in activities if (item.get("fund_source") or "BOS").upper() == fund)
+        entered = sum(1 for item in activities if counts_as_activity(item) and (item.get("fund_source") or "BOS").upper() == fund)
         progress.append({"fund": fund, "expected": expected, "entered": entered,
                          "difference": entered - expected if expected is not None else None})
     return progress
