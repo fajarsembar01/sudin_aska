@@ -1196,6 +1196,7 @@ def list_activities(report_id: int) -> List[Dict[str, Any]]:
             SELECT a.*, 
                    ma.name AS activity_type_name,
                    et.name AS expense_type_name,
+                   et.code AS expense_type_code,
                    v.status AS vendor_status,
                    v.vendor_type AS linked_vendor_type,
                    COALESCE(

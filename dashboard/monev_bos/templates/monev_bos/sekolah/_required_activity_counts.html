@@ -22,7 +22,7 @@
                         value="{{ saved_count if saved_count is not none else '' }}" {% if saved_count is not none %}readonly{% endif %}>
                 </div>
                 {% endfor %}
-                <p class="small text-body-secondary mb-0">Isi jumlah kegiatan yang seharusnya dilaporkan, bukan hanya yang sudah diinput. Isi 0 jika tidak ada kegiatan.</p>
+                <p class="small text-body-secondary mb-0">Isi jumlah kegiatan yang seharusnya dilaporkan, bukan hanya yang sudah diinput. Jangan sertakan jenis belanja STS. Isi 0 jika tidak ada kegiatan.</p>
             </div>
             <div class="modal-footer">
                 <button type="submit" class="btn btn-primary" id="requiredActivityCountsSave">Simpan & Lanjutkan</button>

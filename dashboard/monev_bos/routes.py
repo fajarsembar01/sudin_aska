@@ -5,7 +5,7 @@ from . import monev_bos_bp, queries
 from .bop_claims import get_school_bop_claim, is_bop_claim_period, recommend_expense_type
 from .external_photos import access_token_matches, validate_external_identity, validate_external_nip
 from .staff_performance_pdf import build_staff_performance_pdf
-from .report_totals import parse_report_totals, parse_activity_count, activity_input_progress
+from .report_totals import parse_report_totals, parse_activity_count, activity_input_progress, counts_as_activity
 import psycopg2
 import base64
 import shutil
@@ -1249,10 +1249,11 @@ def sekolah_dashboard():
         total_realized = float(sum(a["realized_amount"] for a in activities))
         remaining_balance = total_receipt - total_realized
 
-        valid_count = sum(1 for a in activities if a["status"] == "valid")
-        invalid_count = sum(1 for a in activities if a["status"] == "invalid")
-        in_review_count = sum(1 for a in activities if a["status"] == "in_review")
-        pending_count = sum(1 for a in activities if a["status"] == "pending")
+        counted = [a for a in activities if counts_as_activity(a)]
+        valid_count = sum(1 for a in counted if a["status"] == "valid")
+        invalid_count = sum(1 for a in counted if a["status"] == "invalid")
+        in_review_count = sum(1 for a in counted if a["status"] == "in_review")
+        pending_count = sum(1 for a in counted if a["status"] == "pending")
 
         status_key = "closed"
         if is_active:
@@ -1277,7 +1278,7 @@ def sekolah_dashboard():
             "bop_realized": bop_realized,
             "total_realized": total_realized,
             "remaining_balance": remaining_balance,
-            "total_activities": len(activities),
+            "total_activities": len(counted),
             "valid_count": valid_count,
             "invalid_count": invalid_count,
             "in_review_count": in_review_count,
@@ -1379,8 +1380,8 @@ def sekolah_funds():
                            active_period=active_period, 
                            report=report,
                            activity_completion=activity_input_progress(report, all_activities),
-                           bos_count=len(bos_activities),
-                           bop_count=len(bop_activities),
+                           bos_count=sum(map(counts_as_activity, bos_activities)),
+                           bop_count=sum(map(counts_as_activity, bop_activities)),
                            bos_realized=bos_realized,
                            bop_realized=bop_realized)
 
@@ -2974,6 +2975,7 @@ def sekolah_activities():
                            report_notes=report_notes,
                            activity_completion=activity_input_progress(report, all_activities),
                            activities=activities,
+                           counted_activities=[a for a in activities if counts_as_activity(a)],
                            master_activities=master_activities,
                            school_story_posts=school_story_posts,
                            expense_types=expense_types,
