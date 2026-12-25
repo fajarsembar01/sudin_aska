@@ -36,6 +36,7 @@ dashboard/tests/*
 !dashboard/tests/test_meeting_location.py
 !dashboard/tests/test_panbers_team.py
 !dashboard/tests/test_toa_sso.py
+!dashboard/tests/test_school_home.py
 !dashboard/tests/test_panbers_team.js
 !dashboard/tests/test_monev_shared_notes.py
 !dashboard/tests/test_monev_multi_team_migration.py
@@ -114,6 +115,7 @@ twitter_posts.txt
 /check_activity.py
 /scripts/resize_image.py
 /scripts/data_extractor.py
+/data/toa/
 /generate_tanggal_edit_sql.py
 /tutorial_update_tanggal_edit.md
 

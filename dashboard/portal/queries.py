@@ -1224,6 +1224,47 @@ def reopen_assessment(assessment_id: int) -> bool:
         return reopen_with_cursor(cur, assessment_id)
 
 
+def fetch_school_room_highlights(school_id: int) -> List[Dict[str, Any]]:
+    """Sample four photos, prioritizing different rooms, with equally weighted finals."""
+    score_pct = _score_pct_sql("sc.score", "a.score_scale_max")
+    with get_cursor() as cur:
+        cur.execute(
+            f"""
+            WITH finals AS (
+                SELECT id, school_id, score_scale_max
+                FROM portal_assessments
+                WHERE school_id = %s AND status IN ('submitted', 'verified')
+            ), sample AS (
+                SELECT sr.id AS school_room_id, r.name AS room_name, p.photo_path,
+                       COALESCE(p.captured_at, p.created_at) AS captured_at,
+                       ROW_NUMBER() OVER (PARTITION BY sr.id ORDER BY RANDOM()) AS photo_rank
+                FROM finals a
+                JOIN portal_assessment_photos p ON p.assessment_id = a.id
+                JOIN portal_school_rooms sr ON sr.id = p.school_room_id AND sr.school_id = a.school_id
+                JOIN portal_rooms r ON r.id = sr.room_id
+                WHERE NULLIF(BTRIM(p.photo_path), '') IS NOT NULL
+                ORDER BY photo_rank, RANDOM()
+                LIMIT 4
+            ), per_assessment AS (
+                SELECT sc.school_room_id, a.id, AVG({score_pct}) AS score_pct
+                FROM finals a
+                JOIN portal_assessment_scores sc ON sc.assessment_id = a.id
+                WHERE sc.school_room_id IN (SELECT school_room_id FROM sample)
+                GROUP BY sc.school_room_id, a.id
+            ), averages AS (
+                SELECT school_room_id, ROUND(AVG(score_pct), 1) AS room_score_pct,
+                       COUNT(*) AS assessment_count
+                FROM per_assessment GROUP BY school_room_id
+            )
+            SELECT s.room_name, s.photo_path, s.captured_at, av.room_score_pct, av.assessment_count
+            FROM sample s LEFT JOIN averages av USING (school_room_id)
+            ORDER BY s.photo_rank, s.room_name
+            """,
+            (school_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
 def fetch_random_photos(
     limit: int = 6,
     period_id: Optional[int] = None,

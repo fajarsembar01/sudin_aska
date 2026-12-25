@@ -573,7 +573,7 @@
             <div class="d-block d-md-none border-top">
                 <div class="list-group list-group-flush">
                     {% for act in activities %}
-                    <div class="list-group-item p-3 sekolah-act-card bg-body border-bottom" data-status="{{ act.status }}" data-bku="{{ act.bku_number or '' }}" data-original-order="{{ loop.index0 }}">
+                    <div class="list-group-item p-3 sekolah-act-card bg-body border-bottom" data-activity-id="{{ act.id }}" data-status="{{ act.status }}" data-bku="{{ act.bku_number or '' }}" data-original-order="{{ loop.index0 }}">
                         <!-- Baris 1: Kode, Sumber Dana & Status Badge -->
                         <div class="d-flex justify-content-between align-items-center mb-1.5 gap-2">
                             <div class="d-flex align-items-center gap-1.5">
@@ -2704,13 +2704,22 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!searchInput) return;
     const rows = document.querySelectorAll('tr.sekolah-act-row');
     const cards = document.querySelectorAll('.sekolah-act-card');
+    const selected = location.hash.match(/^#activity-(\d+)$/);
+    if (selected) {
+        const item = [...rows, ...cards].find(el => el.dataset.activityId === selected[1] && el.offsetWidth);
+        if (item) {
+            item.classList.add('table-primary', 'border-primary');
+            requestAnimationFrame(() => item.scrollIntoView({block: 'center'}));
+        }
+    }
     const statusButtons = document.querySelectorAll('[data-school-status-filter]');
     const sortSelect = document.getElementById('schoolActivitySort');
     const emptyMsg = document.getElementById('sekolahSearchEmpty');
     const mobileEmptyMsg = document.getElementById('sekolahMobileSearchEmpty');
     const countBadge = document.getElementById('activityCountBadge');
     const bkuCollator = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
-    let activeStatusFilter = 'all';
+    const requestedStatus = new URLSearchParams(location.search).get('status');
+    let activeStatusFilter = ['valid', 'pending', 'invalid'].includes(requestedStatus) ? requestedStatus : 'all';
 
     function normalizedStatus(item) {
         const status = item.getAttribute('data-status') || 'pending';

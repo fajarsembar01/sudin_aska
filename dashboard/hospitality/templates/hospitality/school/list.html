@@ -26,7 +26,7 @@
     </thead>
     <tbody>
       {% for item in assessments %}
-      <tr>
+      <tr id="assessment-{{ item.id }}" style="scroll-margin-top: 6rem">
         <td class="text-muted small">{{ item.created_at|jakarta }}</td>
         <td>{{ item.staff_name or '-' }}</td>
         <td><span class="badge text-bg-secondary text-uppercase">{{ item.status }}</span></td>

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .toa.schema import TOA_ARCHIVE_SQL
+
 from typing import Iterable
 from pathlib import Path
 
@@ -1738,11 +1740,14 @@ CREATE INDEX IF NOT EXISTS idx_toa_sso_codes_expiry ON dashboard_toa_sso_codes (
 """
 
 
+
+
 def ensure_dashboard_schema() -> None:
     """Create core dashboard tables when they do not yet exist."""
     statements: Iterable[str] = (
         _DASHBOARD_USERS_SQL,
         _TOA_SSO_CODES_SQL,
+        TOA_ARCHIVE_SQL,
         _SYSTEM_SETTINGS_SQL,
         _PUBLIC_API_KEYS_SQL,
         _PUBLIC_API_KEYS_INDEX_SQL,

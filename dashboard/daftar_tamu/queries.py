@@ -2284,6 +2284,33 @@ def fetch_recent_visits(
     return rows
 
 
+def fetch_school_sudin_highlights(school_id: int) -> List[Dict[str, Any]]:
+    """Return the latest approved Sudin visits, with one representative per photo."""
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            SELECT visits.photo_path, visits.visit_at AS captured_at,
+                   visits.guest_name
+            FROM (
+                SELECT DISTINCT ON (t.photo_path) t.id, t.photo_path, t.visit_at,
+                       NULLIF(BTRIM(u.full_name), '') AS guest_name
+                FROM daftar_tamu_transactions t
+                JOIN daftar_tamu_transaction_guests g ON g.transaction_id = t.id
+                LEFT JOIN dashboard_users u ON u.id = g.user_id
+                WHERE t.school_id = %s AND t.status = 'approved'
+                  AND (g.guest_type = 'sudin' OR g.guest_type IS NULL)
+                  AND NULLIF(BTRIM(t.photo_path), '') IS NOT NULL
+                ORDER BY t.photo_path, t.visit_at DESC, t.id DESC,
+                         (NULLIF(BTRIM(u.full_name), '') IS NULL), g.id
+            ) visits
+            ORDER BY visit_at DESC, id DESC
+            LIMIT 4
+            """,
+            (school_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
 def fetch_guestbook_gallery_photos(
     *,
     limit: Optional[int] = 24,

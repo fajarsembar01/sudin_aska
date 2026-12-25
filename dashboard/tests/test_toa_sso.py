@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from flask import Flask
 from flask_wtf.csrf import CSRFProtect
 
-from dashboard import toa_sso
+from dashboard.toa import sso as toa_sso
 from dashboard.db_access import get_cursor
 from dashboard.schema import _TOA_SSO_CODES_SQL
 
@@ -143,13 +143,15 @@ class ToaSSOValidationTests(unittest.TestCase):
         redeem.assert_called_once()
         self.assertEqual(app.test_client().post('/test-csrf').status_code, 400)
 
-    def test_school_service_card_follows_integration_configuration(self):
+    def test_school_service_card_opens_archive(self):
         from dashboard.portal import routes
+        from dashboard.toa.routes import toa_bp
         app = Flask(__name__)
         app.secret_key = 'test'
         app.config.update(self.app.config)
         app.register_blueprint(routes.portal_bp)
         app.register_blueprint(toa_sso.toa_sso_bp)
+        app.register_blueprint(toa_bp)
         for endpoint in ['hospitality.school_home', 'daftar_tamu.sekolah_guestbook',
                          'adiwiyata.sekolah_adiwiyata', 'laporan.sekolah_laporan_list',
                          'monev_bos.index']:
@@ -159,7 +161,11 @@ class ToaSSOValidationTests(unittest.TestCase):
             session['user'] = {'id': 7, 'role': 'sekolah'}
         with patch.object(routes, '_fetch_user_school', return_value={
             'id': 10, 'npsn': '00123456', 'name': 'Sekolah', 'metadata': {},
-        }), patch.object(routes, 'render_template', return_value='services') as render:
+        }), patch.object(routes, '_school_guest_rating', return_value=None), patch.object(
+            routes, '_school_gallery', return_value=[]
+        ), patch.object(
+            routes, 'render_template', return_value='services'
+        ) as render:
             for enabled in [False, True]:
                 app.config['TOA_SSO_ENABLED'] = enabled
                 response = client.get('/portal/sekolah')
@@ -167,13 +173,9 @@ class ToaSSOValidationTests(unittest.TestCase):
                 cards = render.call_args.kwargs['cards']
                 toa_cards = [card for card in cards if card['title'] == 'Try Out / TOA']
                 self.assertEqual(len(toa_cards), 1)
-                self.assertEqual(toa_cards[0]['disabled'], not enabled)
-                if enabled:
-                    self.assertEqual(toa_cards[0]['href'], '/auth/sso/toa')
-                    self.assertIsNone(toa_cards[0]['badge_text'])
-                else:
-                    self.assertIsNone(toa_cards[0]['href'])
-                    self.assertEqual(toa_cards[0]['badge_text'], 'Segera tersedia')
+                self.assertFalse(toa_cards[0]['disabled'])
+                self.assertEqual(toa_cards[0]['href'], '/toa/')
+                self.assertIsNone(toa_cards[0]['badge_text'])
 
 
 @unittest.skipUnless(os.getenv('TOA_SSO_DB_TEST') == '1', 'Opt-in PostgreSQL tests with temporary tables and rollback')

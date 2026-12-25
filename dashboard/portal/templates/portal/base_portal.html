@@ -899,9 +899,9 @@
                 {% elif current_user and current_user.role == 'sekolah' %}{{ url_for('portal.sekolah_rooms')}}
                 {% endif %}">
                 <span class="icon-badge brand-icon text-primary">
-                    <i class="bi bi-building"></i>
+                    <i class="bi {{ 'bi-megaphone' if request.blueprint == 'toa' else 'bi-building' }}"></i>
                 </span>
-                <span class="fw-bold">PANBERSS</span>
+                <span class="fw-bold">{{ 'TOA' if request.blueprint == 'toa' else 'PANBERSS' }}</span>
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#portalNavbar">
                 <span class="navbar-toggler-icon"></span>
@@ -909,18 +909,16 @@
             <div class="collapse navbar-collapse" id="portalNavbar">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
 
+                    {% if request.blueprint == 'toa' %}
+                    <li class="nav-item"><a class="nav-link {% if request.endpoint == 'toa.archive' %}active{% endif %}" href="{{ url_for('toa.archive') }}"><i class="bi bi-table nav-icon"></i>Hasil Nilai</a></li>
+                    <li class="nav-item"><button id="open-toa" type="button" class="nav-link border-0 bg-transparent"><i class="bi bi-box-arrow-up-right nav-icon"></i>Buka TOA</button></li>
+                    {% else %}
+
                     {% if current_user and current_user.role == 'sekolah' %}
                     <li class="nav-item">
-                        {% if toa_sso_enabled %}
-                        <a class="nav-link" href="{{ url_for('toa_sso.launch') }}">
+                        <a class="nav-link" href="{{ url_for('toa.archive') }}">
                             <i class="bi bi-megaphone nav-icon"></i>Try Out / TOA
                         </a>
-                        {% else %}
-                        <span class="nav-link disabled" aria-disabled="true">
-                            <i class="bi bi-megaphone nav-icon"></i>Try Out / TOA
-                            <span class="badge text-bg-secondary ms-1">Segera tersedia</span>
-                        </span>
-                        {% endif %}
                     </li>
                     {% endif %}
 
@@ -1137,6 +1135,7 @@
                         </a>
                     </li> -->
                     {% endif %}
+                    {% endif %}
                 </ul>
 
                 <div class="d-flex align-items-center gap-3 user-nav-actions">
@@ -1146,9 +1145,10 @@
                         <i class="bi bi-house me-1"></i><span class="oss-home-label">Home</span>
                     </a>
                     {% endif %}
+                    {% block portal_account_controls %}
                     <!-- Theme Toggle -->
                     <div class="form-check form-switch mb-0">
-                        <input class="form-check-input" type="checkbox" id="themeToggle" role="switch">
+                        <input class="form-check-input" type="checkbox" id="themeToggle" role="switch" aria-label="Mode gelap">
                         <label class="theme-toggle-label" for="themeToggle">
                             <i class="bi bi-sun-fill theme-icon theme-icon-sun"></i>
                             <i class="bi bi-moon-fill theme-icon theme-icon-moon"></i>
@@ -1205,6 +1205,7 @@
                     {% endif %}
 
                     {% include "portal/components/_user_menu.html" %}
+                    {% endblock %}
                 </div>
             </div>
         </div>
@@ -2133,6 +2134,8 @@
                         toastMessage: 'Transaksi daftar tamu ditolak.'
                     }
                 ]);
+            });
+
             addGroup('Pengajuan edit Monev BOS/BOP', quickConfig.monevEditUrl || '/monev-bos/admin/edit-requests', preview.monev_edit_requests, function (item) {
                 var title = (item.school_name || 'Sekolah') + ' • ' + (item.activity_code || 'Kegiatan');
                 var subtitle = (item.activity_name || '') + (item.reason ? ' • Alasan: ' + item.reason : '');
@@ -3028,7 +3031,37 @@
         requiredModal.show();
         }) ();
     </script>
+    {% if request.blueprint == 'toa' %}
+    <div class="modal fade" id="toa-unavailable" tabindex="-1" aria-labelledby="toa-unavailable-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="toa-unavailable-title">TOA tidak dapat diakses</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div><div class="modal-body">Server TOA sedang dihentikan sementara. Hasil try out tetap dapat dilihat di halaman ini.</div><div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tutup</button></div></div></div></div>
+    <script>
+    document.getElementById('open-toa')?.addEventListener('click', async function () {
+      const button = this; button.disabled = true;
+      try {
+        const response = await fetch({{ url_for('toa.status')|tojson }}, {credentials: 'same-origin', cache: 'no-store'});
+        const data = await response.json();
+        if (data.available && data.url) { window.location.assign(data.url); return; }
+        if (data.shutdown_message) bootstrap.Modal.getOrCreateInstance(document.getElementById('toa-unavailable')).show();
+        else alert('TOA sementara tidak dapat diakses. Silakan coba kembali.');
+      } catch (_) { bootstrap.Modal.getOrCreateInstance(document.getElementById('toa-unavailable')).show(); }
+      finally { button.disabled = false; }
+    });
+    </script>
+    {% endif %}
     {% block portal_scripts %}{% endblock %}
+    {% if request.endpoint in ('daftar_tamu.sekolah_guestbook', 'monev_bos.sekolah_dashboard') %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            let choice;
+            try {
+                choice = JSON.parse(sessionStorage.getItem('aska.camera'));
+                sessionStorage.removeItem('aska.camera');
+            } catch { return; }
+            if (choice?.path !== location.pathname || Date.now() - choice.at > 60000) return;
+            if (document.querySelector('#requiredActivityCountsModal, .modal.show, .modal[aria-modal="true"]')) return;
+            document.dispatchEvent(new Event('aska:open-camera'));
+        });
+    </script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
 </body>
 

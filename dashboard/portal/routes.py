@@ -42,6 +42,7 @@ from dashboard.daftar_tamu.queries import (
     PANBERS_TEAM_MEMBER_NOTIFICATION_CATEGORY,
     USER_APP_NOTIFICATION_CATEGORIES,
     create_user_notifications,
+    fetch_school_sudin_highlights,
     fetch_user_notification_summary,
     list_user_notifications,
     mark_user_notifications_read,
@@ -134,6 +135,7 @@ from .queries import (  # Staff school assignments; Assignment requests; Classro
     fetch_portal_undo_window_seconds,
     fetch_random_photos,
     fetch_school_avg_scores,
+    fetch_school_room_highlights,
     fetch_schools_for_sidak,
     fetch_top_schools,
     get_active_assessment,
@@ -253,7 +255,7 @@ _PREVIEW_TARGET_SESSION_KEY = "preview_target_user"
 _PREVIEW_APP_SESSION_KEY = "preview_selected_app"
 _PREVIEW_RETURN_URL_SESSION_KEY = "preview_return_url"
 _PREVIEW_READ_ONLY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-_PREVIEW_READ_ONLY_EXEMPT_ENDPOINTS = {"portal.preview_start", "portal.preview_pin"}
+_PREVIEW_READ_ONLY_EXEMPT_ENDPOINTS = {"portal.preview_start", "portal.preview_pin", "portal.school_search"}
 _LEGACY_SCORE_SCALE_MAX = 3
 _NEW_SCORE_SCALE_MAX = 5
 FOLLOW_UP_STATUS_LABELS = {
@@ -2128,58 +2130,97 @@ def schools() -> Response:
 # ===== Sekolah Landing =====
 
 
-@portal_bp.route("/sekolah")
-@role_required("sekolah")
-def sekolah_home() -> Response:
-    """Landing page for school services."""
-    user = current_user()
-    school = _fetch_user_school(user.get("id"))
-    if not school:
-        flash("Akun belum terhubung dengan sekolah. Hubungi admin.", "warning")
-    subtitle = ""
-    if school and school.get("name") and school.get("npsn"):
-        subtitle = f"{school.get('name')} • NPSN {school.get('npsn')}"
-    meta = _normalize_metadata(school.get("metadata")) if school else {}
-    h_name = (meta.get("headmaster_name") or "").strip()
-    h_nip = (meta.get("headmaster_nip") or "").strip()
-    headmaster_incomplete = not bool(h_name and h_nip and h_name != "-" and h_nip != "-")
+def _school_guest_rating(school_id: int) -> dict | None:
+    from dashboard.hospitality.queries import (
+        PUBLIC_RANKING_MIN_REVIEWS,
+        fetch_guestbook_review_rating_distribution,
+        fetch_guestbook_review_top_schools,
+    )
 
+    try:
+        ratings = fetch_guestbook_review_rating_distribution(school_id=school_id)
+    except Exception:
+        current_app.logger.exception("Gagal memuat rating tamu sekolah %s", school_id)
+        return None
+    count = sum(row["total"] for row in ratings)
+    points = sum(row["rating"] * row["total"] for row in ratings)
+    rank = None
+    if count >= PUBLIC_RANKING_MIN_REVIEWS:
+        try:
+            leaders = fetch_guestbook_review_top_schools(
+                limit=10, min_reviews=PUBLIC_RANKING_MIN_REVIEWS
+            )
+            rank = next(
+                (i for i, row in enumerate(leaders, 1) if row["school_id"] == school_id),
+                None,
+            )
+        except Exception:
+            current_app.logger.exception("Gagal memuat peringkat Hospitality sekolah %s", school_id)
+    return {
+        "rank": rank,
+        "count": count,
+        "average": f"{points / count:.1f}".replace(".", ",") if count else None,
+    }
+
+
+def _school_gallery(fetch, school: dict | None) -> list[dict] | None:
+    """Keep the other gallery and services accessible if one query fails."""
+    from dashboard.daftar_tamu.routes import _build_photo_thumb_url, _build_photo_url
+    from utils import format_indonesian_date, to_jakarta
+
+    if not school:
+        return []
+    try:
+        photos = fetch(school["id"])
+    except Exception:
+        current_app.logger.exception("Gagal memuat galeri sekolah %s", school["id"])
+        return None
+    for photo in photos:
+        path = photo["photo_path"].strip()
+        if path.startswith(("https://", "http://")):
+            photo["url"] = photo["thumb"] = path
+        else:
+            photo["url"] = _build_photo_url(path)
+            photo["thumb"] = _build_photo_thumb_url(path, width=600)
+        score = photo.get("room_score_pct")
+        if score is not None:
+            photo["score_label"] = f"{score:.1f}".removesuffix(".0").replace(".", ",")
+        captured = to_jakarta(photo.get("captured_at"))
+        photo["date_label"] = format_indonesian_date(captured) if captured else ""
+    return [photo for photo in photos if photo["url"]]
+
+
+def _school_cards(headmaster_incomplete: bool) -> list[dict]:
     cards = [
         {
             "title": "PANBERSS",
             "description": "Konfigurasi ruangan untuk pemantauan kebersihan dan sarana sekolah.",
-            "icon": "bi bi-building",
+            "icon": "bi-building",
             "href": url_for("portal.sekolah_rooms"),
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
         {
             "title": "Hospitality",
             "description": "Lihat hasil penilaian hospitality dan beri komentar.",
             "icon": "bi-house-heart",
             "href": url_for("hospitality.school_home"),
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
         {
             "title": "Buku Tamu",
             "description": "Input kunjungan tamu dan pantau status verifikasi kunjungan.",
             "icon": "bi-person-vcard",
             "href": url_for("daftar_tamu.sekolah_guestbook"),
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
         {
             "title": "Adiwiyata",
             "description": "Posting laporan progres atau kondisi pelestarian lingkungan sekolah.",
-            "icon": "bi-buildings",
-            "icon_secondary": "bi-tree-fill",
+            "icon": "bi-tree",
             "href": url_for("adiwiyata.sekolah_adiwiyata"),
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
         {
             "title": "Laporan",
             "description": "Isi dan kirim form laporan yang ditetapkan oleh Sudin Pendidikan.",
             "icon": "bi-file-earmark-text",
             "href": url_for("laporan.sekolah_laporan_list"),
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
         {
             "title": "MONEV BOS/BOP",
@@ -2187,32 +2228,73 @@ def sekolah_home() -> Response:
             "icon": "bi-cash-coin",
             "href": url_for("portal.sekolah_profile") if headmaster_incomplete else url_for("monev_bos.index"),
             "requires_headmaster": headmaster_incomplete,
-            "col_class": "col-lg-4 col-md-6 col-12",
         },
     ]
-    from dashboard.toa_sso import sso_ready
-    toa_ready = sso_ready()
     cards.append({
         "title": "Try Out / TOA",
-        "description": "Kelola Try Out Adaptif menggunakan akun sekolah Anda." if toa_ready else "Layanan Try Out Adaptif sedang disiapkan.",
+        "description": "Lihat dan unduh hasil Try Out Adaptif sekolah Anda.",
         "icon": "bi-megaphone",
-        "href": url_for("toa_sso.launch") if toa_ready else None,
-        "disabled": not toa_ready,
-        "badge_text": None if toa_ready else "Segera tersedia",
-        "col_class": "col-lg-4 col-md-6 col-12",
+        "href": url_for("toa.archive"),
+        "disabled": False,
+        "badge_text": None,
     })
+    return cards
+
+
+@portal_bp.post("/sekolah/cari")
+@role_required("sekolah")
+def school_search() -> Response:
+    from .school_search import search_school
+
+    user = current_user()
+    school = _fetch_user_school(user["id"])
+    if not school:
+        return jsonify(items=[], unavailable=[]), 403
+    meta = _normalize_metadata(school.get("metadata"))
+    incomplete = any(str(meta.get(key) or "").strip() in ("", "-")
+                     for key in ("headmaster_name", "headmaster_nip"))
+    response = jsonify(search_school(request.form.get("q", ""), request.form.get("scope", ""),
+                                     school, user["id"], meta, _school_cards(incomplete),
+                                     page=request.form.get("page", 1, type=int)))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@portal_bp.route("/sekolah")
+@role_required("sekolah")
+def sekolah_home() -> Response:
+    """School profile, photo highlights and mini apps for the signed-in school."""
+    from dashboard.daftar_tamu.routes import school_guestbook_url
+
+    user = current_user()
+    school = _fetch_user_school(user.get("id"))
+    if not school:
+        flash("Akun belum terhubung dengan sekolah. Hubungi admin.", "warning")
+    meta = _normalize_metadata(school.get("metadata")) if school else {}
+    h_name = (meta.get("headmaster_name") or "").strip()
+    h_nip = (meta.get("headmaster_nip") or "").strip()
+    headmaster_incomplete = not bool(h_name and h_nip and h_name != "-" and h_nip != "-")
+
+    operator = str(meta.get("coordinator_phone") or "").strip()
+    guestbook_url = school_guestbook_url(school["npsn"]) if school and school.get("npsn") else None
+    qr = meta.get("guestbook_qr")
+    qr_ready = bool(isinstance(qr, dict) and qr.get("png_base64") and qr.get("url") == guestbook_url)
+
+    cards = _school_cards(headmaster_incomplete)
     return render_template(
-        "role_selection.html",
-        page_title="ASKA Portal - Pilih Layanan Sekola",
-        page_description="Pilih layanan ASKA Portal yang ingin Anda akses",
-        header_title="Selamat Datang",
-        header_subtitle=subtitle,
+        "portal/sekolah/home.html",
+        search_session=session.setdefault("school_search_id", uuid.uuid4().hex),
+        search_user_id=user["id"],
+        school=school,
+        headmaster=h_name if h_name != "-" else "",
+        operator_phone=operator if operator != "-" else "",
+        operator_wa=_sanitize_phone(operator),
+        guestbook_url=guestbook_url,
+        qr_ready=qr_ready,
+        guest_rating=_school_guest_rating(school["id"]) if school else None,
+        rooms=_school_gallery(fetch_school_room_highlights, school),
+        visits=_school_gallery(fetch_school_sudin_highlights, school),
         cards=cards,
-        default_col_class="col-lg-4 col-md-6 col-12",
-        enable_odd_center=False,
-        container_class="school-service-selection",
-        mobile_compact=True,
-        show_logout=True,
     )
 
 

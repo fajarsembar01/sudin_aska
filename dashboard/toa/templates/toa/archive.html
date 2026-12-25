@@ -1,0 +1,38 @@
+{% extends "portal/base_portal.html" %}
+{% block title %}Hasil TOA{% endblock %}
+{% block portal_content %}
+{% macro sort_heading(label, key) -%}
+<a class="text-decoration-none" href="{{ url_for('toa.archive', q=search, paket=assessment, sort=key, dir='desc' if sort == key and direction == 'asc' else 'asc') }}">{{ label }}{% if sort == key %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a>
+{%- endmacro %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div><h1 class="h3 mb-1">Hasil Try Out Adaptif</h1><p class="text-muted mb-0">Arsip hasil sekolah NPSN {{ npsn }}.</p></div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-primary" href="{{ url_for('toa.download', paket=assessment, q=search) }}">Unduh Excel</a>
+    </div>
+  </div>
+  <form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ direction }}">
+    <div class="col-md-5"><input class="form-control" name="q" value="{{ search }}" placeholder="Cari nama atau identitas siswa"></div>
+    <div class="col-md-5"><select class="form-select" name="paket"><option value="">Semua paket</option>{% for package in packages %}<option value="{{ package }}" {% if package == assessment %}selected{% endif %}>{{ package }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Cari</button></div>
+  </form>
+  <section class="row g-3 mb-4" aria-label="Ringkasan hasil sesuai filter">
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Siswa mengerjakan</p><strong class="fs-3">{{ stats.student_count }}</strong><p class="small text-muted mb-0">Siswa unik pada hasil yang ditampilkan</p></div></div></div>
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Pengerjaan selesai</p><strong class="fs-3">{{ stats.attempt_count }}</strong><p class="small text-muted mb-0">Total hasil yang tersimpan</p></div></div></div>
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Rata-rata nilai</p><strong class="fs-3">{{ stats.average_percentage_label }}</strong><p class="small text-muted mb-0">{{ stats.average_score_label or 'Dihitung dari persentase tiap pengerjaan' }}</p></div></div></div>
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Nilai tertinggi</p><strong class="fs-3">{{ stats.highest_percentage_label }}</strong><p class="small text-muted mb-0">Persentase tertinggi</p></div></div></div>
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Nilai terendah</p><strong class="fs-3">{{ stats.lowest_percentage_label }}</strong><p class="small text-muted mb-0">Persentase terendah</p></div></div></div>
+    <div class="col-6 col-lg-4"><div class="card h-100 bg-body"><div class="card-body"><p class="text-muted mb-1">Paket tercakup</p><strong class="fs-3">{{ stats.package_count }}</strong><p class="small text-muted mb-0">Paket pada filter saat ini</p></div></div></div>
+  </section>
+  <p class="small text-muted">{{ count }} hasil ditemukan.</p>
+  <div class="table-responsive bg-body rounded border"><table class="table table-hover align-middle mb-0"><thead><tr><th>{{ sort_heading('Paket', 'paket') }}</th><th>{{ sort_heading('Siswa', 'nama') }}</th><th>{{ sort_heading('Identitas', 'identitas') }}</th><th>{{ sort_heading('Nilai', 'nilai') }}</th><th>{{ sort_heading('Persentase', 'persen') }}</th><th>{{ sort_heading('Selesai', 'selesai') }}</th><th></th></tr></thead><tbody>
+  {% for row in results %}<tr><td>{{ row.assessment_title }}</td><td>{{ row.student_name }}</td><td>{{ row.student_identifier or '—' }}</td><td>{{ row.score }} / {{ row.max_score }}</td><td>{{ row.percentage_label }}{% if row.percentage is not none %}%{% endif %}</td><td>{{ row.submitted_at or '—' }}</td><td><a href="{{ url_for('toa.result', public_id=row.public_id) }}">Rincian</a></td></tr>
+  {% else %}<tr><td colspan="7" class="text-center py-4 text-muted">Belum ada hasil untuk sekolah ini.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="d-flex justify-content-between mt-3">
+    {% if page > 1 %}<a href="{{ url_for('toa.archive', page=page-1, q=search, paket=assessment, sort=sort, dir=direction) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+    {% if page * 50 < count %}<a href="{{ url_for('toa.archive', page=page+1, q=search, paket=assessment, sort=sort, dir=direction) }}">Berikutnya</a>{% endif %}
+  </div>
+</div>
+{% endblock %}
